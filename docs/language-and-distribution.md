@@ -115,7 +115,7 @@ Load the TOML file into a settings struct with defaults (`#[serde(default)]`), t
 
 ### Embedded skill
 
-The skill Markdown lives in the repo as a normal file and is compiled in with `include_str!`. `gutcheck skill` writes it to stdout unchanged. See [`agent-skill.md`](agent-skill.md).
+The skill Markdown lives in the repo as `skills/gutcheck/SKILL.md` (the path a Claude Code plugin expects) and is compiled in with `include_str!`. `gutcheck skill` writes it to stdout unchanged. See [`agent-skill.md`](agent-skill.md).
 
 ## Tooling
 

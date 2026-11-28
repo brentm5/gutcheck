@@ -67,7 +67,7 @@ fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
         .stdout
         .clone();
     let text = String::from_utf8(output).unwrap();
-    assert_eq!(text, include_str!("../src/skill.md"));
+    assert_eq!(text, include_str!("../skills/gutcheck/SKILL.md"));
     assert!(text.starts_with("---\nname: gutcheck\n"));
 }
 
@@ -1199,4 +1199,29 @@ fn usage_spec_matches_the_executable() {
         .assert()
         .success()
         .stdout(include_str!("../gutcheck.usage.kdl"));
+}
+
+#[test]
+fn claude_plugin_manifests_match_the_skill() {
+    let read = |path: &str| -> serde_json::Value {
+        let text = std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR")))
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+    };
+    let plugin = read(".claude-plugin/plugin.json");
+    assert_eq!(plugin["name"], "gutcheck");
+    assert!(
+        plugin["description"]
+            .as_str()
+            .is_some_and(|d| !d.is_empty())
+    );
+    let skill_name = include_str!("../skills/gutcheck/SKILL.md")
+        .lines()
+        .find_map(|line| line.strip_prefix("name: "))
+        .expect("the skill has a name");
+    assert_eq!(plugin["name"], skill_name);
+    let marketplace = read(".claude-plugin/marketplace.json");
+    let listed = &marketplace["plugins"][0];
+    assert_eq!(listed["name"], plugin["name"]);
+    assert_eq!(listed["source"], "./");
 }

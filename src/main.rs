@@ -17,7 +17,7 @@ use serde_json::Value;
 use tokio::io::AsyncReadExt;
 
 /// The agent skill printed by `gutcheck skill`. See `docs/agent-skill.md`.
-const SKILL: &str = include_str!("skill.md");
+const SKILL: &str = include_str!("../skills/gutcheck/SKILL.md");
 
 fn main() -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()

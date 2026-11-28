@@ -60,10 +60,30 @@ The skill should stay short. It covers:
 
 ## Implementation
 
-The skill is the Markdown file `src/skill.md`, embedded in the binary with `include_str!`. `gutcheck skill` prints it unchanged and needs no config or API key.
+The skill is the Markdown file `skills/gutcheck/SKILL.md`, embedded in the binary with `include_str!("../skills/gutcheck/SKILL.md")`. `gutcheck skill` prints it unchanged and needs no config or API key. The file lives at the path a Claude Code plugin expects, so the plugin and the binary share one source (see below).
+
+## Claude plugin
+
+The repo is also a [Claude Code plugin](https://code.claude.com/docs/en/plugins) and a one-plugin marketplace, so the skill can be installed without the redirect above:
+
+```text
+.claude-plugin/plugin.json        plugin manifest (name gutcheck)
+.claude-plugin/marketplace.json   lists the plugin, source "./"
+skills/gutcheck/SKILL.md          the skill, also embedded in the binary
+```
+
+```bash
+/plugin marketplace add brentm5/gutcheck
+/plugin install gutcheck@gutcheck
+```
+
+- **One source.** The plugin installs `skills/gutcheck/SKILL.md` and `gutcheck skill` prints the same file, so the two can't differ in a given checkout. The tests below run against it.
+- **Version skew.** The plugin copy follows the repo version, while `gutcheck skill` always matches the installed binary. If they differ, the binary's output is authoritative. The manifest sets no `version`, so a plugin update follows the commit rather than a number that could drift from `Cargo.toml`.
+- **Not an install command.** `gutcheck` still doesn't write into any agent's directory. The plugin only needs the `gutcheck` binary on `PATH`; it doesn't install it.
 
 ## Tests
 
 - `gutcheck skill` prints the embedded skill and exits `0` (see [`testing.md`](testing.md)).
 - The frontmatter parses as YAML and has `name` and `description`.
+- `plugin.json` and `marketplace.json` parse as JSON, the plugin and skill names match, and the marketplace lists the plugin at `./`.
 - Every flag and command the skill mentions exists in the generated Usage spec, so the skill can't drift from the CLI.

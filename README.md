@@ -22,7 +22,14 @@ mkdir -p ~/.claude/skills/gutcheck
 gutcheck skill > ~/.claude/skills/gutcheck/SKILL.md
 ```
 
-See [`docs/agent-skill.md`](docs/agent-skill.md).
+Or install it as a Claude Code plugin from this repo:
+
+```text
+/plugin marketplace add brentm5/gutcheck
+/plugin install gutcheck@gutcheck
+```
+
+The plugin needs `gutcheck` on your `PATH`. See [`docs/agent-skill.md`](docs/agent-skill.md).
 
 ## License
 

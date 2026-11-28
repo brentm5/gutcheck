@@ -1,0 +1,11 @@
+{
+  "name": "gutcheck",
+  "owner": { "name": "Brent Montague" },
+  "plugins": [
+    {
+      "name": "gutcheck",
+      "source": "./",
+      "description": "Teaches an agent to ask the Jev model fast, structured questions (choice, score, yes/no) with the gutcheck CLI."
+    }
+  ]
+}
