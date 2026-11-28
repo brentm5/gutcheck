@@ -15,6 +15,13 @@ if [[ ! -x "$BIN" ]]; then
   exit 1
 fi
 
+# A set key is not enough: stop now if the API rejects it, rather than failing
+# every case below with the same 401.
+if ! "$BIN" auth validate >/dev/null 2>&1; then
+  echo "error: TYPESAFE_API_KEY is set but the API did not accept it (check with: $BIN auth status)" >&2
+  exit 1
+fi
+
 passed=0
 failed=0
 out_file=$(mktemp)
@@ -160,6 +167,12 @@ run -- auth validate
 [[ ! -s $out_file && ! -s $err_file ]] || fail "expected no output"
 report "auth validate: real key accepted"
 
+run -- auth status
+[[ $status -eq 0 ]] || fail "expected exit 0"
+[[ $out == "source: env, valid: yes" && $out_lines -eq 1 ]] || fail "expected the line: source: env, valid: yes"
+[[ ! -s $err_file ]] || fail "expected nothing on stderr"
+report "auth status: real key valid, from env"
+
 echo "== Answer sanity"
 
 run -- ask noul "$NOUL_Q" --state "$YES_STATE"
@@ -204,6 +217,12 @@ run TYPESAFE_API_KEY=invalid -- auth validate
 expect_error
 [[ $err == *[Ii]nvalid* && $err == *"API key"* ]] || fail "expected a message saying the API key is invalid"
 report "401: auth validate with an invalid key"
+
+run TYPESAFE_API_KEY=invalid -- auth status
+[[ $status -eq 1 ]] || fail "expected exit 1"
+[[ $out == "source: env, valid: no (401)" && $out_lines -eq 1 ]] || fail "expected the line: source: env, valid: no (401)"
+[[ ! -s $err_file ]] || fail "expected nothing on stderr"
+report "401: auth status with an invalid key"
 
 run -- --model does-not-exist ask noul "$NOUL_Q" --state "$YES_STATE"
 expect_error
