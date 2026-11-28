@@ -9,14 +9,15 @@ mod output;
 
 use cli::{AskCommand, AuthCommand, Cli, Command, McpCommand};
 
-/// The agent skill printed by `gutcheck skill`. See `docs/agent-skill.md`.
-const SKILL: &str = include_str!("skill.md");
 use gutcheck::api::{Answer, ChoiceCriteria, NoulCriteria, Question};
 use gutcheck::{
     Client, Error, MAX_BODY_BYTES, Overrides, Settings, api_key_from_env, check_body_size,
 };
 use serde_json::Value;
 use tokio::io::AsyncReadExt;
+
+/// The agent skill printed by `gutcheck skill`. See `docs/agent-skill.md`.
+const SKILL: &str = include_str!("skill.md");
 
 fn main() -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
@@ -345,12 +346,10 @@ mod tests {
         assert!(flags.contains("--state") && flags.contains("--threshold"));
         for flag in flags {
             let declared = spec.lines().any(|line| {
+                // The flag's names come before its first property: `flag "-o --option" help=...`.
                 line.trim_start().strip_prefix("flag ").is_some_and(|rest| {
-                    rest.trim_start_matches('"')
-                        .split(['"', ' '])
-                        .any(|name| name == flag)
-                        || rest.contains(&format!(" {flag} "))
-                        || rest.contains(&format!(" {flag}\""))
+                    let names = rest.split(" help=").next().unwrap_or(rest);
+                    names.trim_matches('"').split(' ').any(|name| name == flag)
                 })
             });
             assert!(declared, "the skill mentions {flag}, which the spec lacks");
