@@ -13,6 +13,18 @@ Most LLMs return free text that you then have to parse. Jev instead takes some i
 
 > **Status:** early design. Specs and decisions live in [`docs/`](docs/).
 
+## API key
+
+`gutcheck` reads your TypeSafe API key from `TYPESAFE_API_KEY`, or, on macOS, from the Keychain. Store it there once and leave the environment variable unset:
+
+```bash
+gutcheck auth login     # hidden prompt, or: pbpaste | gutcheck auth login
+gutcheck auth status    # => source: keychain, valid: yes
+gutcheck auth logout
+```
+
+The variable wins when both are set. See [`docs/configuration.md`](docs/configuration.md#api-key).
+
 ## Agent skill
 
 `gutcheck skill` prints a skill that teaches an agent how to call `gutcheck`. The skill is embedded in the binary, so it always matches the installed version. Read it into context, or save it as an installed skill:

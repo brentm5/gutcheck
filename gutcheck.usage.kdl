@@ -115,7 +115,19 @@ Equality prints false. Compare the unrounded API value, independently of plain-o
 }
 cmd auth help="Manage API authentication" subcommand_required=#true args_override_self=#false {
     flag "-h --help" help="Print help" action=help builtin=#true
-    cmd validate help="Check that TYPESAFE_API_KEY is set and accepted by the API" args_override_self=#false {
+    cmd login help="Store the API key in the macOS Keychain (prompts, or reads one line from stdin)" args_override_self=#false {
+        flag "-h --help" help="Print help" action=help builtin=#true
+        output silent help="No stdout; the key is read from a hidden prompt or one line of stdin" default=#true
+    }
+    cmd logout help="Remove the API key from the macOS Keychain" args_override_self=#false {
+        flag "-h --help" help="Print help" action=help builtin=#true
+        output silent help="No stdout; succeeds also when no key was stored" default=#true
+    }
+    cmd status help="Show where the API key comes from and whether the API accepts it" args_override_self=#false {
+        flag "-h --help" help="Print help" action=help builtin=#true
+        output plain help="One line, `source: env|keychain|none[, valid: yes|no (STATUS)|unknown]`; exit 0 only when the key is valid" default=#true
+    }
+    cmd validate help="Check that an API key is available and accepted by the API" args_override_self=#false {
         flag "-h --help" help="Print help" action=help builtin=#true
         output silent help="No stdout; the exit code reports whether validation succeeded" default=#true
     }

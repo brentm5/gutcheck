@@ -29,6 +29,9 @@ Output goes to stdout as a single line. By default that line is the answer's mai
 | `gutcheck ask choice`       | The chosen option key                    | The answer object for the question |
 | `gutcheck ask score`        | The numeric probability-weighted score   | The answer object for the question |
 | `gutcheck ask raw` (future) | The full API response                    | —                                  |
+| `gutcheck auth login`       | Nothing                                  | —                                  |
+| `gutcheck auth logout`      | Nothing                                  | —                                  |
+| `gutcheck auth status`      | One line: `source: ..., valid: ...`      | —                                  |
 | `gutcheck auth validate`    | Nothing. The exit code is the answer     | —                                  |
 | `gutcheck skill`            | The skill Markdown                       | —                                  |
 
@@ -107,6 +110,8 @@ confidence=$(gutcheck ask choice "Which team should handle this?" -o billing=...
 ```
 
 A variable assignment containing command substitution has the command's exit status. The example stops on a failed request before comparing the boolean, so `false` is a successful answer and execution failures remain errors.
+
+`gutcheck auth status` is the one command whose answer line can come with exit `1`: `source: keychain, valid: no (401)` and `source: none` are results, not errors, so they go to stdout, with nothing on stderr. Exit `0` means the key is valid. Its format is in [`cli-interface.md`](cli-interface.md#gutcheck-auth-status). If the check itself fails, the line says `valid: unknown` and the error goes to stderr.
 
 ## Error output
 

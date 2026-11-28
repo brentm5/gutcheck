@@ -38,7 +38,7 @@ timeout = "30s"   # total time for the whole command, including all retries
 
 - **Uses:** pointing tests at a local mock server ([`testing.md`](testing.md)), or sending requests through a proxy or gateway.
 - **Format:** must be an absolute `http` or `https` URL, or loading the config fails. A trailing slash is ignored. It may include a path prefix (for example `https://gateway.example.com/typesafe`). It can't include a username, password, query or fragment.
-- **The API key goes with it.** `TYPESAFE_API_KEY` is sent to whatever `base_url` points at, so only set it to a server you trust.
+- **The API key goes with it.** The key, from `TYPESAFE_API_KEY` or the Keychain, is sent to whatever `base_url` points at, so only set it to a server you trust. A stored key makes this easy to forget: the Keychain item isn't tied to `base_url`.
 
 ## Retries and timeout
 
@@ -80,12 +80,29 @@ Order of precedence, highest first: **flag → config file → default.**
 
 ## API key
 
-The API key comes only from the `TYPESAFE_API_KEY` environment variable, the same one TypeSafe's SDKs use. It can't be set in the config file, so the key is never written to disk in plain text.
+The API key comes from one of two places, checked in this order:
 
-Later, the key could also be read from the operating system's secure store: Keychain on macOS, and the Secret Service API (GNOME Keyring, KWallet) on Linux. That isn't part of v1.
+1. **The `TYPESAFE_API_KEY` environment variable**, the same one TypeSafe's SDKs use. An empty value counts as not set. A value that isn't valid Unicode is an error.
+2. **The macOS Keychain**, where `gutcheck auth login` stores it (see [`cli-interface.md`](cli-interface.md#gutcheck-auth-login)).
+
+If neither has a key, the command fails with a usage error that names both ways: `no API key: set TYPESAFE_API_KEY or run `gutcheck auth login``. Where there is no secure store (anything but macOS), only the environment variable is checked and the error names just that.
+
+**Decision:** the environment variable wins when both are set, and `TYPESAFE_API_KEY=` (empty) is the same as unset, so it falls through to the Keychain. The key is looked up each time a command needs it (`gutcheck mcp serve` does it once at startup). `gutcheck auth status` says which source was used.
+
+The Keychain item is a generic password in the user's login Keychain, with service `gutcheck` and account `api-key`. There is one item per user. It is not tied to `base_url`, so it is sent to whatever `base_url` points at (see [Base URL](#base-url)).
+
+A missing Keychain item means "not set". Any other Keychain failure, such as a locked or inaccessible Keychain, is reported as an error (`could not read the API key from the Keychain: ...`) and never treated as "not set". (It can only happen when the environment variable is unset or empty, since a non-empty one is used without reading the Keychain.)
+
+The key can't be set in the config file, so it is never written to disk in plain text: it is held in the environment or, encrypted, in the Keychain.
+
+### Keychain access prompts
+
+macOS may ask the user to allow `gutcheck` to use the item, and may ask again after `gutcheck` is replaced by a new build, because the binary isn't code-signed. A prompt needs someone at the screen: for `gutcheck mcp serve` started by an editor, nobody may see it, and the server waits until it is answered. A locked Keychain gets the same treatment from macOS (an unlock dialog), or a Keychain error if there is no way to show one, for example over SSH. Manual check of the first case: a Keychain item created by one build of the debug binary was read by a rebuilt one with no prompt or delay. Signing the release binaries would make this more predictable; it isn't part of this version. If a prompt is a problem, set `TYPESAFE_API_KEY` in the registration instead.
+
+The Keychain is only supported on macOS. The Secret Service API (GNOME Keyring, KWallet) on Linux and the Windows credential store are not part of this version.
 
 ## Not in v1
 
 - **Separate MCP timeout:** `gutcheck mcp serve` uses the same `timeout` setting as every other command. If agents need a shorter one, pass `--timeout` in the MCP server's registration (for example `"args": ["mcp", "serve", "--timeout", "10s"]`).
 - **`gutcheck config show`:** no command for printing the merged settings.
-- **API key in the OS secure store:** see [API key](#api-key).
+- **API key in a secure store on Linux or Windows:** the Keychain is macOS only; see [API key](#api-key).

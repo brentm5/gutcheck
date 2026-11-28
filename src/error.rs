@@ -35,6 +35,11 @@ pub enum Error {
     #[error("timed out after {0:?}")]
     Timeout(Duration),
 
+    /// The Keychain failed to read, store or remove the API key (locked,
+    /// access denied). A missing item isn't an error.
+    #[error("{0}")]
+    Keychain(String),
+
     /// The answer arrived but couldn't be printed.
     #[error("{0}")]
     Output(String),
@@ -50,7 +55,11 @@ impl Error {
         match self {
             Error::Rejected { details, .. } => Some(details),
             Error::Temporary { details, .. } => details.as_ref(),
-            Error::Usage(_) | Error::Timeout(_) | Error::Output(_) | Error::Internal(_) => None,
+            Error::Usage(_)
+            | Error::Keychain(_)
+            | Error::Timeout(_)
+            | Error::Output(_)
+            | Error::Internal(_) => None,
         }
     }
 }
