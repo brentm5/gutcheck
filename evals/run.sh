@@ -187,6 +187,12 @@ expect_success
 in_range "$out" 0 0.5 || fail "expected a score of at most 0.5"
 report "score: calm message scores at the bottom"
 
+run -- skill
+[[ $status -eq 0 ]] || fail "expected exit 0"
+[[ ! -s $err_file ]] || fail "expected nothing on stderr"
+[[ $out == "---"* && $out == *"name: gutcheck"* ]] || fail "expected the skill with its frontmatter"
+report "skill: prints the embedded skill"
+
 echo "== Real API errors"
 
 run TYPESAFE_API_KEY=invalid -- ask noul "$NOUL_Q" --state "$YES_STATE"

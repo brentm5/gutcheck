@@ -13,6 +13,24 @@ Most LLMs return free text that you then have to parse. Jev instead takes some i
 
 > **Status:** early design. Specs and decisions live in [`docs/`](docs/).
 
+## Agent skill
+
+`gutcheck skill` prints a skill that teaches an agent how to call `gutcheck`. The skill is embedded in the binary, so it always matches the installed version. Read it into context, or save it as an installed skill:
+
+```bash
+mkdir -p ~/.claude/skills/gutcheck
+gutcheck skill > ~/.claude/skills/gutcheck/SKILL.md
+```
+
+Or install it as a Claude Code plugin from this repo:
+
+```text
+/plugin marketplace add brentm5/gutcheck
+/plugin install gutcheck@gutcheck
+```
+
+The plugin needs `gutcheck` on your `PATH`. See [`docs/agent-skill.md`](docs/agent-skill.md).
+
 ## License
 
 [Apache License 2.0](LICENSE).

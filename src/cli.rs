@@ -56,6 +56,8 @@ pub(crate) enum Command {
     Auth(AuthArgs),
     /// Run gutcheck as an MCP server
     Mcp(McpArgs),
+    /// Print an agent skill describing how to use gutcheck
+    Skill(SkillArgs),
 }
 
 #[derive(Debug, Args)]
@@ -78,6 +80,17 @@ pub(crate) struct McpArgs {
     #[usage(subcommand)]
     pub command: McpCommand,
 }
+
+#[derive(Debug, Args)]
+#[usage(
+    args_override_self = false,
+    output(
+        "markdown",
+        default,
+        help = "The embedded SKILL.md: YAML frontmatter, then Markdown"
+    )
+)]
+pub(crate) struct SkillArgs {}
 
 #[derive(Debug, Subcommands)]
 pub(crate) enum AskCommand {
@@ -466,6 +479,10 @@ mod tests {
             (&["mcp", "serve", "--timeout", "10s"], true),
             (&["mcp", "serve", "--state", "x"], false),
             (&["mcp"], false),
+            (&["skill"], true),
+            (&["skill", "--timeout", "10s"], true),
+            (&["skill", "--state", "x"], false),
+            (&["skill", "extra"], false),
         ];
 
         // Start every portable check first so they run side by side.

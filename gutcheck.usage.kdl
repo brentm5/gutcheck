@@ -127,3 +127,7 @@ cmd mcp help="Run gutcheck as an MCP server" subcommand_required=#true args_over
         output mcp help="MCP JSON-RPC messages over stdio until the client disconnects" default=#true
     }
 }
+cmd skill help="Print an agent skill describing how to use gutcheck" args_override_self=#false {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    output markdown help="The embedded SKILL.md: YAML frontmatter, then Markdown" default=#true
+}
