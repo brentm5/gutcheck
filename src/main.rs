@@ -8,6 +8,9 @@ mod mcp;
 mod output;
 
 use cli::{AskCommand, AuthCommand, Cli, Command, McpCommand};
+
+/// The agent skill printed by `gutcheck skill`. See `docs/agent-skill.md`.
+const SKILL: &str = include_str!("skill.md");
 use gutcheck::api::{Answer, ChoiceCriteria, NoulCriteria, Question};
 use gutcheck::{
     Client, Error, MAX_BODY_BYTES, Overrides, Settings, api_key_from_env, check_body_size,
@@ -84,6 +87,10 @@ async fn cli_main() -> ExitCode {
 }
 
 async fn run(cli: Cli, verbose: bool) -> Result<(), Error> {
+    // The skill needs no settings or API key, so it works with no config at all.
+    if let Command::Skill(_) = cli.command {
+        return write_output(io::stdout(), SKILL);
+    }
     let settings = Settings::load(
         cli.global.config.as_deref(),
         Overrides {
@@ -148,6 +155,7 @@ async fn run(cli: Cli, verbose: bool) -> Result<(), Error> {
             let client = Client::new(&settings, &api_key_from_env()?)?;
             client.validate_auth().await
         }
+        Command::Skill(_) => unreachable!("handled before the settings are loaded"),
         Command::Mcp(cli::McpArgs {
             command: McpCommand::Serve(_),
         }) => {
@@ -304,6 +312,60 @@ fn write_output(mut stream: impl Write, text: &str) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+
+    use super::SKILL;
+    use crate::cli::Cli;
+
+    #[test]
+    fn skill_frontmatter_is_yaml_with_name_and_description() {
+        let rest = SKILL
+            .strip_prefix("---\n")
+            .expect("starts with frontmatter");
+        let (frontmatter, body) = rest.split_once("\n---\n").expect("frontmatter is closed");
+        let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(frontmatter).unwrap();
+        assert_eq!(value["name"], "gutcheck");
+        assert!(!value["description"].as_str().unwrap().is_empty());
+        assert!(body.starts_with("\n# gutcheck\n"));
+    }
+
+    /// Every flag and command the skill names must exist in the generated spec,
+    /// so the skill can't drift from the CLI.
+    #[test]
+    fn skill_flags_and_commands_exist_in_the_usage_spec() {
+        let spec = Cli::to_kdl();
+        let mut flags = std::collections::BTreeSet::new();
+        for word in SKILL.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')) {
+            if word
+                .strip_prefix("--")
+                .is_some_and(|name| name.starts_with(|c: char| c.is_ascii_alphabetic()))
+            {
+                flags.insert(word);
+            }
+        }
+        assert!(flags.contains("--state") && flags.contains("--threshold"));
+        for flag in flags {
+            let declared = spec.lines().any(|line| {
+                line.trim_start().strip_prefix("flag ").is_some_and(|rest| {
+                    rest.trim_start_matches('"')
+                        .split(['"', ' '])
+                        .any(|name| name == flag)
+                        || rest.contains(&format!(" {flag} "))
+                        || rest.contains(&format!(" {flag}\""))
+                })
+            });
+            assert!(declared, "the skill mentions {flag}, which the spec lacks");
+        }
+        for command in ["ask choice", "ask score", "ask noul", "auth validate"] {
+            let last = command.split(' ').next_back().unwrap();
+            assert!(
+                spec.contains(&format!("cmd {last} ")),
+                "the skill mentions `gutcheck {command}`, which the spec lacks"
+            );
+        }
+        for short in ["-o", "-l"] {
+            assert!(spec.contains(&format!("\"{short} ")), "{short} missing");
+        }
+    }
     use std::time::Instant;
 
     use rstest::rstest;

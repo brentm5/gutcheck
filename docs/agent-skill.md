@@ -57,3 +57,13 @@ The skill should stay short. It covers:
 4. **Reading results:** output is the plain answer (the probability for `noul`, the option key for `choice`, the number for `score`). Plain numbers use ordinary decimals rounded to at most three decimal places, with trailing zeros removed. For `noul`, `--boolean` prints `true` only when the unrounded probability is strictly greater than the optional `--threshold` (default `0.5`), otherwise `false`; `--threshold` requires `--boolean`. `--json` gives the full answer without display rounding and conflicts with `--boolean`. See [`output-and-exit-codes.md`](output-and-exit-codes.md) for the rules. Common operations need no JSON parsing. Exit codes are `0` for success and `1` for an error, whatever the answer is; scripts check the command's status and then compare its printed result.
 5. **Writing good questions:** keep each question about one thing, add an "other" option to `choice`, and order `score` levels from low to high. Score levels are numbered from `0` in flag order; the result is the probability-weighted numeric average and may be fractional. Use `choice` when the desired result is one named category.
 6. **Setup:** `TYPESAFE_API_KEY` must be set; `gutcheck auth validate` checks it.
+
+## Implementation
+
+The skill is the Markdown file `src/skill.md`, embedded in the binary with `include_str!`. `gutcheck skill` prints it unchanged and needs no config or API key.
+
+## Tests
+
+- `gutcheck skill` prints the embedded skill and exits `0` (see [`testing.md`](testing.md)).
+- The frontmatter parses as YAML and has `name` and `description`.
+- Every flag and command the skill mentions exists in the generated Usage spec, so the skill can't drift from the CLI.

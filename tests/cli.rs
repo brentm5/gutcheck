@@ -54,6 +54,33 @@ fn version_prints_name_and_version() {
 }
 
 #[test]
+fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
+    let output = gutcheck()
+        .arg("skill")
+        .env_remove("TYPESAFE_API_KEY")
+        .env("HOME", "/nonexistent")
+        .write_stdin("ignored")
+        .assert()
+        .success()
+        .stderr("")
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8(output).unwrap();
+    assert_eq!(text, include_str!("../src/skill.md"));
+    assert!(text.starts_with("---\nname: gutcheck\n"));
+}
+
+#[test]
+fn skill_takes_no_arguments() {
+    gutcheck()
+        .args(["skill", "extra"])
+        .assert()
+        .code(1)
+        .stdout("");
+}
+
+#[test]
 fn no_arguments_prints_help() {
     gutcheck()
         .assert()
