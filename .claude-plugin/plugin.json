@@ -1,7 +1,7 @@
 {
   "name": "gutcheck",
   "description": "Teaches an agent to ask the Jev model fast, structured questions (choice, score, yes/no) with the gutcheck CLI.",
-  "author": { "name": "Brent Montague" },
+  "author": { "name": "brentm5" },
   "repository": "https://github.com/brentm5/gutcheck",
   "license": "Apache-2.0"
 }
