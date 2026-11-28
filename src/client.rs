@@ -21,7 +21,7 @@ use crate::checks::{BODY_TOO_LARGE, check_body_size, check_request};
 use crate::config::Settings;
 use crate::error::{Error, HttpDetails};
 
-const API_KEY_VAR: &str = "TYPESAFE_API_KEY";
+use crate::auth::API_KEY_VAR;
 
 fn invalid_key() -> Error {
     Error::Usage(format!("{API_KEY_VAR} contains invalid characters"))

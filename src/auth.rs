@@ -8,7 +8,8 @@ use keyring_core::Entry;
 
 use crate::error::Error;
 
-const API_KEY_VAR: &str = "TYPESAFE_API_KEY";
+/// The environment variable that holds the API key.
+pub const API_KEY_VAR: &str = "TYPESAFE_API_KEY";
 
 /// The Keychain item: a generic password, one per user, not tied to `base_url`.
 const SERVICE: &str = "gutcheck";

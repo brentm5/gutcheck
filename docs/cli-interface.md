@@ -87,7 +87,7 @@ Stores the API key in the macOS Keychain, so `gutcheck` runs authenticated witho
 
 ### `gutcheck auth logout`
 
-Deletes the key `auth login` stored. It exits 0 and prints nothing, also when no key was stored. It doesn't touch `TYPESAFE_API_KEY`, so a key in the environment keeps working.
+Deletes the key `auth login` stored. It exits 0 and prints nothing, also when no key was stored. It doesn't touch `TYPESAFE_API_KEY`, so a key in the environment keeps working. Where there is no Keychain (not macOS), it exits 1 with an error saying so.
 
 ### `gutcheck auth status`
 

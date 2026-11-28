@@ -10,7 +10,7 @@ mod output;
 use cli::{AskCommand, AuthCommand, Cli, Command, McpCommand};
 
 use gutcheck::api::{Answer, ChoiceCriteria, NoulCriteria, Question};
-use gutcheck::auth::{STATUS_NO_KEY, find, status_line};
+use gutcheck::auth::{API_KEY_VAR, STATUS_NO_KEY, find, status_line};
 use gutcheck::{
     Client, Error, KeyStore, MAX_BODY_BYTES, Overrides, Settings, check_body_size, resolve_api_key,
 };
@@ -199,7 +199,7 @@ async fn run(cli: Cli, verbose: bool) -> Result<ExitCode, Error> {
 /// it. Only a valid key exits 0. A rejected key or no key is an answer, printed on
 /// stdout with exit 1; a failed check is an error as well. See `docs/cli-interface.md`.
 async fn auth_status(settings: &Settings) -> Result<ExitCode, Error> {
-    let Some((key, source)) = find(std::env::var_os("TYPESAFE_API_KEY"), KeyStore::system)? else {
+    let Some((key, source)) = find(std::env::var_os(API_KEY_VAR), KeyStore::system)? else {
         print_line(STATUS_NO_KEY)?;
         return Ok(ExitCode::FAILURE);
     };
