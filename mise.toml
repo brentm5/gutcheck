@@ -36,6 +36,17 @@ depends = ["fmt:md", "fmt:rust"]
 description = "Build the release binary (target/release/gutcheck)"
 run = "cargo build --release"
 
+[tasks.completions]
+description = "Generate shell completions into completions/ (release archives include them)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p completions
+for shell_file in bash:gutcheck.bash zsh:_gutcheck fish:gutcheck.fish; do
+  usage generate completion "${shell_file%%:*}" gutcheck --file gutcheck.usage.kdl > "completions/${shell_file#*:}"
+done
+"""
+
 [tasks.test]
 description = "Run all tests"
 run = "cargo test"
