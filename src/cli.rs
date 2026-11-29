@@ -308,9 +308,48 @@ pub(crate) struct NoulArgs {
 
 #[derive(Debug, Subcommands)]
 pub(crate) enum AuthCommand {
-    /// Check that TYPESAFE_API_KEY is set and accepted by the API
+    /// Store the API key in the macOS Keychain (prompts, or reads one line from stdin)
+    Login(LoginArgs),
+    /// Remove the API key from the macOS Keychain
+    Logout(LogoutArgs),
+    /// Show where the API key comes from and whether the API accepts it
+    Status(StatusArgs),
+    /// Check that an API key is available and accepted by the API
     Validate(ValidateArgs),
 }
+
+#[derive(Debug, Args)]
+#[usage(
+    args_override_self = false,
+    output(
+        "silent",
+        default,
+        help = "No stdout; the key is read from a hidden prompt or one line of stdin"
+    )
+)]
+pub(crate) struct LoginArgs {}
+
+#[derive(Debug, Args)]
+#[usage(
+    args_override_self = false,
+    output(
+        "silent",
+        default,
+        help = "No stdout; succeeds also when no key was stored"
+    )
+)]
+pub(crate) struct LogoutArgs {}
+
+#[derive(Debug, Args)]
+#[usage(
+    args_override_self = false,
+    output(
+        "plain",
+        default,
+        help = "One line, `source: env|keychain|none[, valid: yes|no (STATUS)|unknown]`; exit 0 only when the key is valid"
+    )
+)]
+pub(crate) struct StatusArgs {}
 
 #[derive(Debug, Args)]
 #[usage(

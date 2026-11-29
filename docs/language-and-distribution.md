@@ -6,23 +6,25 @@
 
 ## Libraries
 
-| Need                            | Crate                                                                                                                        |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| CLI framework                   | [usage-rs](https://usage.jdx.dev/rust/quickstart) 7.3.0: typed parsing, help and generated Usage metadata                    |
-| Async runtime                   | [tokio](https://crates.io/crates/tokio)                                                                                      |
-| HTTP client                     | [reqwest](https://crates.io/crates/reqwest) with rustls (no OpenSSL dependency)                                              |
-| JSON                            | [serde](https://crates.io/crates/serde) and [serde_json](https://crates.io/crates/serde_json)                                |
-| MCP server                      | [rmcp](https://crates.io/crates/rmcp) (official MCP SDK) with the stdio transport                                            |
-| Config file                     | [toml](https://crates.io/crates/toml)                                                                                        |
-| Errors                          | [thiserror](https://crates.io/crates/thiserror)                                                                              |
-| HTTP dates                      | [httpdate](https://crates.io/crates/httpdate), for the date form of `Retry-After`                                            |
-| Request bodies                  | [bytes](https://crates.io/crates/bytes), so a retry doesn't copy the body                                                    |
-| Spec validation (tests only)    | [jsonschema](https://crates.io/crates/jsonschema), as a dev-dependency                                                       |
-| Snapshot tests (tests only)     | [insta](https://crates.io/crates/insta), as a dev-dependency (MCP tool description and schema)                               |
-| Mock API server (tests only)    | [wiremock](https://crates.io/crates/wiremock), as a dev-dependency                                                           |
-| CLI tests (tests only)          | [assert_cmd](https://crates.io/crates/assert_cmd) and [predicates](https://crates.io/crates/predicates), as dev-dependencies |
-| Table-driven tests (tests only) | [rstest](https://crates.io/crates/rstest), as a dev-dependency                                                               |
-| Temporary files (tests only)    | [tempfile](https://crates.io/crates/tempfile), as a dev-dependency (config files for CLI tests)                              |
+| Need                            | Crate                                                                                                                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI framework                   | [usage-rs](https://usage.jdx.dev/rust/quickstart) 7.3.0: typed parsing, help and generated Usage metadata                                                                               |
+| Async runtime                   | [tokio](https://crates.io/crates/tokio)                                                                                                                                                 |
+| HTTP client                     | [reqwest](https://crates.io/crates/reqwest) with rustls (no OpenSSL dependency)                                                                                                         |
+| JSON                            | [serde](https://crates.io/crates/serde) and [serde_json](https://crates.io/crates/serde_json)                                                                                           |
+| MCP server                      | [rmcp](https://crates.io/crates/rmcp) (official MCP SDK) with the stdio transport                                                                                                       |
+| Config file                     | [toml](https://crates.io/crates/toml)                                                                                                                                                   |
+| Errors                          | [thiserror](https://crates.io/crates/thiserror)                                                                                                                                         |
+| HTTP dates                      | [httpdate](https://crates.io/crates/httpdate), for the date form of `Retry-After`                                                                                                       |
+| Request bodies                  | [bytes](https://crates.io/crates/bytes), so a retry doesn't copy the body                                                                                                               |
+| API key storage                 | [keyring-core](https://crates.io/crates/keyring-core) with [apple-native-keyring-store](https://crates.io/crates/apple-native-keyring-store) (macOS only, a target-specific dependency) |
+| Hidden key prompt               | [rpassword](https://crates.io/crates/rpassword)                                                                                                                                         |
+| Spec validation (tests only)    | [jsonschema](https://crates.io/crates/jsonschema), as a dev-dependency                                                                                                                  |
+| Snapshot tests (tests only)     | [insta](https://crates.io/crates/insta), as a dev-dependency (MCP tool description and schema)                                                                                          |
+| Mock API server (tests only)    | [wiremock](https://crates.io/crates/wiremock), as a dev-dependency                                                                                                                      |
+| CLI tests (tests only)          | [assert_cmd](https://crates.io/crates/assert_cmd) and [predicates](https://crates.io/crates/predicates), as dev-dependencies                                                            |
+| Table-driven tests (tests only) | [rstest](https://crates.io/crates/rstest), as a dev-dependency                                                                                                                          |
+| Temporary files (tests only)    | [tempfile](https://crates.io/crates/tempfile), as a dev-dependency (config files for CLI tests)                                                                                         |
 
 Crate versions are pinned through `Cargo.lock`, not in this doc. How the test crates are used is in [`testing.md`](testing.md).
 
@@ -37,6 +39,7 @@ src/
   main.rs   thin: parse args, call the library, map errors to exit codes
   output.rs plain numeric CLI formatting
   mcp.rs    the `gutcheck mcp serve` server and the `gutcheck_ask` tool (rmcp)
+  auth.rs   finding the API key (environment, then Keychain) and storing it
 tests/      integration tests against the library (including spec validation)
 spec/       checked-in copy of TypeSafe's openapi.json
 ```
@@ -85,7 +88,11 @@ Why not generate the types: the spec is OpenAPI 3.1, which the main Rust generat
 
 ### Errors and exit codes
 
-One error enum (with `thiserror`) whose variants match the categories in [`api-client.md`](api-client.md): usage/validation, API rejection, temporary failure, timeout, plus one for an answer that couldn't be printed and one for internal failures that are neither the input's nor the API's fault (such as failing to encode a request). For now every variant exits with code 1 ([`output-and-exit-codes.md`](output-and-exit-codes.md)), but keeping the categories makes distinct exit codes easy to add later. `main` handles the exit code and the stderr message in one place. Library code never calls `process::exit`.
+One error enum (with `thiserror`) whose variants match the categories in [`api-client.md`](api-client.md): usage/validation, API rejection, temporary failure, timeout, one for a failure reading or writing the Keychain, plus one for an answer that couldn't be printed and one for internal failures that are neither the input's nor the API's fault (such as failing to encode a request). For now every variant exits with code 1 ([`output-and-exit-codes.md`](output-and-exit-codes.md)), but keeping the categories makes distinct exit codes easy to add later. `main` handles the exit code and the stderr message in one place. Library code never calls `process::exit`.
+
+### API key storage
+
+`src/auth.rs` resolves the key and talks to the Keychain through `keyring-core`'s `Entry`. The macOS store (`apple-native-keyring-store`, the login Keychain through Security.framework) is a `[target.'cfg(target_os = "macos")'.dependencies]` entry, so other platforms build without it and report that no secure store exists. The key goes through the library in process, never through `security` or any command line. `main` creates the store and passes entries into the functions, so tests can pass an entry from `keyring_core::mock` instead; there is no environment variable or global that picks a store. Linux (Secret Service) and Windows would be a second store crate behind the same functions. `rpassword` reads the key without echo for `auth login` on a terminal.
 
 ### Shared core, thin front ends
 

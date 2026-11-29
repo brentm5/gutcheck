@@ -6,7 +6,7 @@
 
 The Rust declarations in [`src/cli.rs`](../src/cli.rs) define the executable CLI with [usage-rs](https://usage.jdx.dev/rust/quickstart) 7.3.0. The same declarations generate [`gutcheck.usage.kdl`](../gutcheck.usage.kdl), including flag constraints, output modes and package metadata from Cargo. Regenerate it with `mise run spec:usage`; do not edit it by hand. A test compares the checked-in spec with the executable's `__usage_spec__` output.
 
-The generated spec can produce documentation and shell completions for the implemented commands: `ask choice`, `ask noul`, `ask score`, `auth validate`, `mcp serve` and `skill`. Planned commands in the tree below are documented here until their Rust declarations and handlers exist. Input selection, duplicate option-key checks, API validation and output formatting remain application responsibilities.
+The generated spec can produce documentation and shell completions for the implemented commands: `ask choice`, `ask noul`, `ask score`, `auth login`, `auth logout`, `auth status`, `auth validate`, `mcp serve` and `skill`. Planned commands in the tree below are documented here until their Rust declarations and handlers exist. Input selection, duplicate option-key checks, API validation and output formatting remain application responsibilities.
 
 Run `mise run lint:usage` to validate it. See [`development.md`](development.md#usage-specification) for artifact generation commands.
 
@@ -22,6 +22,9 @@ gutcheck
 │   ├── noul            Probability (0–1) that a statement is true
 │   └── raw             (future) Send a full multi-question request
 ├── auth
+│   ├── login           Store the API key in the macOS Keychain
+│   ├── logout          Remove the stored API key
+│   ├── status          Show where the API key comes from and whether it works
 │   └── validate        Check that the API key works
 ├── mcp
 │   └── serve           Run as an MCP server over stdio
@@ -73,9 +76,36 @@ For example, `-o 'billing=Payments=refunds'` defines the key `billing` with desc
 
 For `-l Calm -l Annoyed -l Angry`, the scale is `0` to `2`. If the model assigns probabilities of `0`, `0.2` and `0.8` to those levels, the weighted score is `1.8`. Plain output is that number; `--json` also provides the legend, probabilities and confidence. To select one named category instead, use `choice`.
 
+### `gutcheck auth login`
+
+Stores the API key in the macOS Keychain, so `gutcheck` runs authenticated without `TYPESAFE_API_KEY` in the environment. See [`configuration.md`](configuration.md#api-key) for the lookup order and the Keychain item.
+
+- **Input:** on a terminal, a hidden prompt (nothing is echoed). When stdin is not a terminal, one line is read from it, for scripting: `pbpaste | gutcheck auth login`. There is no flag that takes the key, because it would land in the process list and the shell history.
+- The key is trimmed. An empty key is a usage error and nothing is stored. A key already stored is replaced.
+- It prints nothing and exits 0 on success, like `auth validate`. It does not check the key against the API; run `gutcheck auth status` for that.
+- It needs no config file or network. Where there is no Keychain (not macOS), it exits 1 with an error saying so.
+
+### `gutcheck auth logout`
+
+Deletes the key `auth login` stored. It exits 0 and prints nothing, also when no key was stored. It doesn't touch `TYPESAFE_API_KEY`, so a key in the environment keeps working. Where there is no Keychain (not macOS), it exits 1 with an error saying so.
+
+### `gutcheck auth status`
+
+Finds the API key the way every command does (environment, then Keychain), then checks it with `GET /v1/models`, like `auth validate`. It uses the configured `base_url`, `timeout` and `retries`. It prints one line on stdout and never the key:
+
+| Output                                  | Meaning                                                     | Exit |
+| --------------------------------------- | ----------------------------------------------------------- | ---- |
+| `source: env, valid: yes`               | The key is in `TYPESAFE_API_KEY` and the API accepted it    | 0    |
+| `source: keychain, valid: yes`          | The key is in the Keychain and the API accepted it          | 0    |
+| `source: env, valid: no (401)`          | The API rejected the key. The number is the HTTP status     | 1    |
+| `source: keychain, valid: unknown`      | The check itself failed (network error, timeout, a 5xx)     | 1    |
+| `source: none`                          | No key in either place. No request is sent                  | 1    |
+
+Only `401` and `403` mean the key is invalid. When the check fails for another reason, the line says `valid: unknown` rather than `no`, and the error goes to stderr as usual. A Keychain error (locked, access denied) is an error with nothing on stdout. When both places hold a key, only `env` is reported, because it is the one used.
+
 ### `gutcheck auth validate`
 
-Checks that `TYPESAFE_API_KEY` is set and accepted by the API. It prints nothing and exits 0 if the key works, and exits 1 with an error message if it doesn't. It calls `GET /v1/models`, which needs a valid key but doesn't run the model.
+Checks that an API key is available (see [`configuration.md`](configuration.md#api-key)) and accepted by the API. It prints nothing and exits 0 if the key works, and exits 1 with an error message if it doesn't. It calls `GET /v1/models`, which needs a valid key but doesn't run the model. Unlike `auth status`, it never prints where the key came from, so it suits scripts that only need the exit code.
 
 ### `gutcheck mcp serve`
 
@@ -155,6 +185,11 @@ fi
 # --json: the full answer, including the probability
 gutcheck ask noul "The message is urgent" --json < ticket.txt
 # => {"type":"noul","noul":0.91}
+
+# Or store the key in the macOS Keychain once, and leave the environment variable unset
+gutcheck auth login
+gutcheck auth status
+# => source: keychain, valid: yes
 
 # Check the API key, then start the MCP server
 gutcheck auth validate

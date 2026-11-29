@@ -10,8 +10,9 @@ mod output;
 use cli::{AskCommand, AuthCommand, Cli, Command, McpCommand};
 
 use gutcheck::api::{Answer, ChoiceCriteria, NoulCriteria, Question};
+use gutcheck::auth::{API_KEY_VAR, STATUS_NO_KEY, find, is_rejection, status_line};
 use gutcheck::{
-    Client, Error, MAX_BODY_BYTES, Overrides, Settings, api_key_from_env, check_body_size,
+    Client, Error, KeyStore, MAX_BODY_BYTES, Overrides, Settings, check_body_size, resolve_api_key,
 };
 use serde_json::Value;
 use tokio::io::AsyncReadExt;
@@ -75,7 +76,7 @@ async fn cli_main() -> ExitCode {
 
     let verbose = cli.global.verbose;
     match run(cli, verbose).await {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("error: {error}");
             if verbose && let Some(details) = error.http_details() {
@@ -87,10 +88,25 @@ async fn cli_main() -> ExitCode {
     }
 }
 
-async fn run(cli: Cli, verbose: bool) -> Result<(), Error> {
+async fn run(cli: Cli, verbose: bool) -> Result<ExitCode, Error> {
     // The skill needs no settings or API key, so it works with no config at all.
     if let Command::Skill(_) = cli.command {
-        return write_output(io::stdout(), SKILL);
+        return write_output(io::stdout(), SKILL).map(|()| ExitCode::SUCCESS);
+    }
+    // Storing and removing the key need no settings, so a broken config can't
+    // stop someone from fixing their login.
+    if let Command::Auth(cli::AuthArgs { command }) = &cli.command {
+        match command {
+            AuthCommand::Login(_) => {
+                KeyStore::system()?.login(&read_login_key()?)?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            AuthCommand::Logout(_) => {
+                KeyStore::system()?.logout()?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            AuthCommand::Status(_) | AuthCommand::Validate(_) => {}
+        }
     }
     let settings = Settings::load(
         cli.global.config.as_deref(),
@@ -100,7 +116,15 @@ async fn run(cli: Cli, verbose: bool) -> Result<(), Error> {
         },
     )?;
 
-    match cli.command {
+    // `auth status` can fail with only its line on stdout, so it picks its own exit code.
+    if let Command::Auth(cli::AuthArgs {
+        command: AuthCommand::Status(_),
+    }) = cli.command
+    {
+        return auth_status(&settings).await;
+    }
+
+    let result = match cli.command {
         Command::Ask(cli::AskArgs {
             command: AskCommand::Choice(args),
         }) => {
@@ -153,18 +177,55 @@ async fn run(cli: Cli, verbose: bool) -> Result<(), Error> {
         Command::Auth(cli::AuthArgs {
             command: AuthCommand::Validate(_),
         }) => {
-            let client = Client::new(&settings, &api_key_from_env()?)?;
+            let client = Client::new(&settings, &resolve_api_key()?.0)?;
             client.validate_auth().await
         }
-        Command::Skill(_) => unreachable!("handled before the settings are loaded"),
+        Command::Auth(cli::AuthArgs {
+            command: AuthCommand::Login(_) | AuthCommand::Logout(_) | AuthCommand::Status(_),
+        })
+        | Command::Skill(_) => unreachable!("handled before the commands that need a client"),
         Command::Mcp(cli::McpArgs {
             command: McpCommand::Serve(_),
         }) => {
             // The key is read once, here: agents never see or send it.
-            let client = Client::new(&settings, &api_key_from_env()?)?;
+            let client = Client::new(&settings, &resolve_api_key()?.0)?;
             mcp::serve(mcp::Server::new(client, verbose)).await
         }
+    };
+    result.map(|()| ExitCode::SUCCESS)
+}
+
+/// `gutcheck auth status`: where the key comes from, and whether the API accepts
+/// it. Only a valid key exits 0. A rejected key or no key is an answer, printed on
+/// stdout with exit 1; a failed check is an error as well. See `docs/cli-interface.md`.
+async fn auth_status(settings: &Settings) -> Result<ExitCode, Error> {
+    let Some((key, source)) = find(std::env::var_os(API_KEY_VAR), KeyStore::system)? else {
+        print_line(STATUS_NO_KEY)?;
+        return Ok(ExitCode::FAILURE);
+    };
+    let check = Client::new(settings, &key)?.validate_auth().await;
+    print_line(&status_line(source, &check))?;
+    match check {
+        Ok(()) => Ok(ExitCode::SUCCESS),
+        Err(error) if !is_rejection(&error) => Err(error),
+        Err(_) => Ok(ExitCode::FAILURE),
     }
+}
+
+/// The most `auth login` reads from stdin; a key is far shorter.
+const MAX_LOGIN_LINE: u64 = 1 << 16;
+
+/// The key for `auth login`: a hidden prompt on a terminal, otherwise one line
+/// of stdin. There is no flag for it, so it stays out of argv and shell history.
+fn read_login_key() -> Result<String, Error> {
+    let read_error = |e: io::Error| Error::Usage(format!("could not read the API key: {e}"));
+    if io::stdin().is_terminal() {
+        return rpassword::prompt_password("TypeSafe API key: ").map_err(read_error);
+    }
+    let mut line = String::new();
+    let limited = std::io::Read::take(io::stdin().lock(), MAX_LOGIN_LINE);
+    std::io::BufRead::read_line(&mut io::BufReader::new(limited), &mut line).map_err(read_error)?;
+    Ok(line)
 }
 
 /// The shared steps of every `ask` subcommand: read the state, then send the
@@ -174,7 +235,7 @@ async fn ask(
     state: Option<String>,
     question: Question,
 ) -> Result<Answer, Error> {
-    let client = Client::new(settings, &api_key_from_env()?)?;
+    let client = Client::new(settings, &resolve_api_key()?.0)?;
     // The timeout covers the whole command, so it includes waiting on stdin.
     let deadline = client.deadline();
     let state = client.within(deadline, read_state(state)).await?;
@@ -354,7 +415,14 @@ mod tests {
             });
             assert!(declared, "the skill mentions {flag}, which the spec lacks");
         }
-        for command in ["ask choice", "ask score", "ask noul", "auth validate"] {
+        for command in [
+            "ask choice",
+            "ask score",
+            "ask noul",
+            "auth login",
+            "auth status",
+            "auth validate",
+        ] {
             let last = command.split(' ').next_back().unwrap();
             assert!(
                 spec.contains(&format!("cmd {last} ")),

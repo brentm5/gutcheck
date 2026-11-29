@@ -63,4 +63,4 @@ if [ "$(gutcheck ask noul "Production is affected" --boolean --threshold 0.9 < r
 
 ## Setup
 
-`TYPESAFE_API_KEY` must be set. `gutcheck auth validate` checks it.
+An API key must be available: set `TYPESAFE_API_KEY`, or ask the user to run `gutcheck auth login` to store it in the macOS Keychain (it prompts for the key, so don't run it yourself). `gutcheck auth status` shows where the key comes from and whether it works. `gutcheck auth validate` checks it quietly.

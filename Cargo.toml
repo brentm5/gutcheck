@@ -12,8 +12,10 @@ publish = false
 [dependencies]
 bytes = "1.12.1"
 httpdate = "1.0.3"
+keyring-core = "1.1.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2"] }
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "transport-io"] }
+rpassword = "7.5.5"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
 thiserror = "2.0.21"
@@ -32,3 +34,6 @@ serde_yaml_ng = "0.10.0"
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["macros"] }
 wiremock = "0.6.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }

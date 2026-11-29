@@ -18,7 +18,7 @@ These run before any request is sent. Limits come from TypeSafe's [OpenAPI spec]
 
 ### Environment
 
-- `TYPESAFE_API_KEY` is set and not empty.
+- An API key is available: `TYPESAFE_API_KEY` is set and not empty, or else the Keychain holds one (macOS). Otherwise the error is `no API key: set TYPESAFE_API_KEY or run `gutcheck auth login`` (on platforms without a Keychain, `no API key: set TYPESAFE_API_KEY`). A non-Unicode `TYPESAFE_API_KEY` is an error, and so is a Keychain failure other than "no item" (`could not read the API key from the Keychain: ...`). See [`configuration.md`](configuration.md#api-key).
 
 ### Request
 

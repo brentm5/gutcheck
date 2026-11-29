@@ -2,7 +2,6 @@
 //! See `docs/api-client.md`.
 
 use std::collections::BTreeMap;
-use std::env::{self, VarError};
 use std::error::Error as _;
 use std::hash::{BuildHasher, RandomState};
 use std::time::{Duration, SystemTime};
@@ -18,23 +17,13 @@ use crate::api::{
     Answer, AskRequest, BadRequestBody, Question, SystemOneRequest, SystemOneResponse,
     ValidationBody,
 };
+use crate::auth::{API_KEY_VAR, invalid_key_error};
 use crate::checks::{BODY_TOO_LARGE, check_body_size, check_request};
 use crate::config::Settings;
 use crate::error::{Error, HttpDetails};
 
-const API_KEY_VAR: &str = "TYPESAFE_API_KEY";
-
-/// Reads the API key from `TYPESAFE_API_KEY`, the only place it can come from.
-pub fn api_key_from_env() -> Result<String, Error> {
-    match env::var(API_KEY_VAR) {
-        Ok(key) if !key.is_empty() => Ok(key),
-        Err(VarError::NotUnicode(_)) => Err(invalid_key()),
-        Ok(_) | Err(VarError::NotPresent) => Err(Error::Usage(format!("{API_KEY_VAR} is not set"))),
-    }
-}
-
 fn invalid_key() -> Error {
-    Error::Usage(format!("{API_KEY_VAR} contains invalid characters"))
+    invalid_key_error(API_KEY_VAR)
 }
 
 /// The wait between attempts. Fixed for users; only tests shorten it.

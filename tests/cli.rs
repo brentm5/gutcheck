@@ -196,6 +196,9 @@ async fn timeout_flag_overrides_the_config_file() {
         .stderr("error: timed out after 100ms\n");
 }
 
+// The cases that need an empty Keychain run only where there is none: on a Mac the
+// binary would read the real one. See docs/testing.md.
+#[cfg(not(target_os = "macos"))]
 #[tokio::test]
 async fn missing_or_empty_key_fails_without_a_request() {
     let server = MockServer::start().await;
@@ -211,14 +214,14 @@ async fn missing_or_empty_key_fails_without_a_request() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr("error: TYPESAFE_API_KEY is not set\n");
+        .stderr("error: no API key: set TYPESAFE_API_KEY\n");
 
     auth_validate(&config)
         .env("TYPESAFE_API_KEY", "")
         .assert()
         .code(1)
         .stdout("")
-        .stderr("error: TYPESAFE_API_KEY is not set\n");
+        .stderr("error: no API key: set TYPESAFE_API_KEY\n");
 }
 
 #[test]
@@ -633,6 +636,7 @@ async fn noul_points_a_rejected_key_to_auth_validate() {
         .stderr("error: invalid or missing API key; check it with `gutcheck auth validate`\n");
 }
 
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn noul_needs_the_api_key_before_reading_state() {
     let config = config_with("");
@@ -642,7 +646,7 @@ fn noul_needs_the_api_key_before_reading_state() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr("error: TYPESAFE_API_KEY is not set\n");
+        .stderr("error: no API key: set TYPESAFE_API_KEY\n");
 }
 
 // The mock answers with a probability of 0.91.
@@ -1224,4 +1228,68 @@ fn claude_plugin_manifests_match_the_skill() {
     let listed = &marketplace["plugins"][0];
     assert_eq!(listed["name"], plugin["name"]);
     assert_eq!(listed["source"], "./");
+}
+
+fn auth_status(config: &NamedTempFile) -> Command {
+    let mut command = gutcheck();
+    command
+        .args(["auth", "status", "--config"])
+        .arg(config.path())
+        .env("TYPESAFE_API_KEY", "test-key");
+    command
+}
+
+#[tokio::test]
+async fn auth_status_reports_a_valid_key_from_the_environment() {
+    let server = MockServer::start().await;
+    mock_models(&server, 200, "{}").await;
+
+    auth_status(&config_for(&server))
+        .assert()
+        .success()
+        .stdout("source: env, valid: yes\n")
+        .stderr("");
+}
+
+#[tokio::test]
+async fn auth_status_reports_a_rejected_key_without_an_error_line() {
+    let server = MockServer::start().await;
+    mock_models(&server, 401, "").await;
+
+    auth_status(&config_for(&server))
+        .assert()
+        .code(1)
+        .stdout("source: env, valid: no (401)\n")
+        .stderr("");
+}
+
+#[tokio::test]
+async fn auth_status_says_unknown_when_the_check_fails() {
+    let server = MockServer::start().await;
+    mock_models(&server, 503, "").await;
+
+    auth_status(&config_for(&server))
+        .assert()
+        .code(1)
+        .stdout("source: env, valid: unknown\n")
+        .stderr(predicate::str::starts_with("error: "))
+        .stderr(predicate::str::contains("test-key").not());
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tokio::test]
+async fn auth_status_with_no_key_sends_no_request() {
+    let server = MockServer::start().await;
+    Mock::given(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    auth_status(&config_for(&server))
+        .env_remove("TYPESAFE_API_KEY")
+        .assert()
+        .code(1)
+        .stdout("source: none\n")
+        .stderr("");
 }

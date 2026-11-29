@@ -21,7 +21,7 @@ We chose this over one tool per question type (`ask_choice`, `ask_score`, `ask_n
 
 The same shape as the API request body (see [`jev-api.md`](jev-api.md)), without any credentials. Only `state`, `questions` and `model` are accepted: any other top-level field, including the API's `assets`, is a tool error naming it (for example `assets: not supported`) rather than being dropped.
 
-The agent never sees or sends the API key. The `gutcheck mcp serve` process reads `TYPESAFE_API_KEY` from its own environment, set once when the server is registered, and adds the `Authorization` header to each request itself. This keeps the key out of the model's context and transcripts. The key is read once at startup: without it, `gutcheck mcp serve` exits with the usual missing-key error instead of starting. For example, in Claude Code:
+The agent never sees or sends the API key. The `gutcheck mcp serve` process finds the key the same way as the CLI (`TYPESAFE_API_KEY` from its own environment, then the macOS Keychain; see [`configuration.md`](configuration.md#api-key)) and adds the `Authorization` header to each request itself. This keeps the key out of the model's context and transcripts. The key is read once at startup: without it, `gutcheck mcp serve` exits with the usual missing-key error instead of starting, and so does a Keychain error. To keep the key out of the registration, run `gutcheck auth login` once and leave `env` out; the server then reads the Keychain. Registering the key in the environment, for example in Claude Code:
 
 ```json
 {
@@ -34,6 +34,8 @@ The agent never sees or sends the API key. The `gutcheck mcp serve` process read
   }
 }
 ```
+
+A server started by an editor has no terminal, so a Keychain access prompt that macOS shows for it may go unnoticed. See [Keychain access prompts](configuration.md#keychain-access-prompts).
 
 | Field       | Type                    | Required | Notes                                                                |
 | ----------- | ----------------------- | -------- | -------------------------------------------------------------------- |
