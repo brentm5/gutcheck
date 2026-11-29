@@ -1,0 +1,23 @@
+# release-plz opens the release pull request and pushes the vX.Y.Z tag.
+# See docs/development.md#releases.
+[workspace]
+# Versions come from git tags: nothing is published to crates.io.
+git_only = true
+git_tag_name = "v{{ version }}"
+# dist creates the GitHub release when it sees the tag.
+git_release_enable = false
+# Tag only when a release pull request is merged, not on every push to main.
+release_always = false
+# The library is internal to the binary, so its API isn't what the version tracks.
+semver_check = false
+
+# git-cliff settings for CHANGELOG.md. Only conventional commits are listed, which
+# also leaves out merge commits and the history from before the convention.
+[changelog]
+protect_breaking_commits = true
+commit_parsers = [
+  { message = '^feat(\(.*\))?!?:', group = "added" },
+  { message = '^fix(\(.*\))?!?:', group = "fixed" },
+  { message = '^(build|chore|ci|docs|perf|refactor|revert|style|test)(\(.*\))?!?:', group = "other" },
+  { message = '.*', skip = true },
+]

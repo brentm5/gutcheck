@@ -21,6 +21,7 @@ All design decisions live in [`docs/`](docs/). Start with the index in [`docs/RE
 | Rust libraries, patterns, packaging | [`docs/language-and-distribution.md`](docs/language-and-distribution.md) |
 | Tests and mocking the API           | [`docs/testing.md`](docs/testing.md)                                     |
 | Tooling and tasks                   | [`docs/development.md`](docs/development.md)                             |
+| Releases, versions, changelog       | [`docs/development.md`](docs/development.md#releases)                    |
 
 Rules:
 
@@ -41,3 +42,9 @@ mise run test    # run all tests
 ```
 
 Run `mise run fmt`, `mise run lint` and `mise run test` before finishing a change. All must pass.
+
+## Commits and releases
+
+- **Conventional commits are required** ([conventionalcommits.org](https://www.conventionalcommits.org/)): `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:` and so on, with `!` or a `BREAKING CHANGE:` footer for breaking changes. release-plz derives the version and `CHANGELOG.md` from them. Pull requests are merged with merge commits, so every commit counts; the pull request title doesn't.
+- **Not published to crates.io.** Keep `publish = false` in `Cargo.toml`. Releases are GitHub releases.
+- Don't bump the version, edit `CHANGELOG.md` or push `v*` tags by hand: release-plz does ([`docs/development.md`](docs/development.md#releases)).

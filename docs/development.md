@@ -36,6 +36,7 @@ cargo run -- --version        # run it
 | `mise run fmt:rust`    | Format Rust with `cargo fmt`                                                                         |
 | `mise run build`       | Build the release binary at `target/release/gutcheck` with `cargo build --release`                   |
 | `mise run test`        | Run all tests with `cargo test`                                                                      |
+| `mise run completions` | Generate bash, zsh and fish completions into `completions/` (not committed)                          |
 | `mise run eval`        | Run the manual evaluation suite against the real API ([`testing.md`](testing.md#manual-evaluations)) |
 | `mise run lock`        | Update `mise.lock` for Linux and macOS after changing a tool version in `mise.toml`                  |
 | `mise run spec:usage`  | Regenerate the Usage spec from the executable's Rust declarations                                    |
@@ -93,7 +94,7 @@ The task keeps the platform list in one place. CI installs with `mise install --
 
 ## CI
 
-GitHub Actions runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every pull request and on pushes to `main`. CI builds on Linux only: one job on `ubuntu-latest`, with no macOS or Windows jobs and no OS matrix. The job times out after 30 minutes.
+GitHub Actions runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every pull request and on pushes to `main`. This workflow builds on Linux only (the [release workflows](#releases) are separate): one job on `ubuntu-latest`, with no macOS or Windows jobs and no OS matrix. The job times out after 30 minutes.
 
 1. [`jdx/mise-action`](https://github.com/jdx/mise-action) runs `mise install --locked`, so CI installs exactly what `mise.lock` records, with no separately pinned toolchain. It switches to `--locked` on its own when it finds `mise.lock`, and includes the lockfile in its cache key. This puts the Usage CLI on `PATH` for the parser conformance test.
 2. [`Swatinem/rust-cache`](https://github.com/Swatinem/rust-cache) caches the cargo registry and `target/`. Only runs on `main` save the cache (`save-if`); pull requests restore it but never write their own. `mise-action` caches the mise installs.
@@ -105,6 +106,60 @@ CI never calls the live API and needs no secrets ([`testing.md`](testing.md)).
 
 Workflows pin every action to an exact commit SHA, never a tag, with the version in a trailing comment (for example `actions/checkout@<sha> # v7.0.1`).
 
-## Deferred
+## Releases
 
-- **Release workflow:** how releases are cut (versioning, tagging, changelog, and how dist's generated workflow is triggered) is still undecided. The build targets and install channels are in [`language-and-distribution.md`](language-and-distribution.md#distribution).
+[release-plz](https://release-plz.dev) decides the version, writes `CHANGELOG.md` and pushes the tag; [dist](https://opensource.axo.dev/cargo-dist/) builds the tag and publishes the GitHub release. Nothing is published to crates.io. What a release contains is in [`language-and-distribution.md`](language-and-distribution.md#distribution).
+
+### Cutting a release
+
+1. Merge pull requests into `main` as usual, with [conventional commits](https://www.conventionalcommits.org/).
+2. [`release-plz.yml`](../.github/workflows/release-plz.yml) opens or updates a release pull request titled `chore: release vX.Y.Z`. It bumps the version in `Cargo.toml`, `Cargo.lock` and `gutcheck.usage.kdl`, and adds the `CHANGELOG.md` section.
+3. Review it, and check that `spec/openapi.json` is current (`mise run spec:update`, in a separate pull request if it changed).
+4. Merge it with a merge commit. release-plz pushes the `vX.Y.Z` tag.
+5. The tag starts [`release.yml`](../.github/workflows/release.yml), which builds the four targets and publishes the GitHub release, with the changelog section as its notes.
+6. Check the result, for example with `mise use github:brentm5/gutcheck`.
+
+To change the changelog text, commit to the release branch right before merging. release-plz doesn't overwrite a person's commit: at the next push to `main` it closes that pull request and opens a new one without the edit.
+
+### Versions and changelog
+
+- Before 1.0.0, `feat` and `fix` bump the patch version (0.1.0 to 0.1.1), and a breaking change (`feat!:` or a `BREAKING CHANGE:` footer) bumps the minor version (0.1.1 to 0.2.0).
+- Any change to a file in the package, docs included, makes release-plz propose a release. Merge it when you want one.
+- `feat` commits are listed under "Added", `fix` under "Fixed", and the other conventional types under "Other". Other commits are left out, including merge commits and the history from before the convention. [`release-plz.toml`](../release-plz.toml) holds these git-cliff settings.
+- The first release is `v0.1.0`, the version already in `Cargo.toml`: with no tag yet, release-plz releases it without a bump.
+- `CHANGELOG.md` is generated, so `rumdl` skips it.
+
+### Pre-releases and tag checks
+
+These are dist's defaults. A tag's version must match the version in `Cargo.toml`, or the release workflow fails before building. A version with a pre-release suffix (`0.2.0-rc.1`) is published as a GitHub pre-release. release-plz doesn't start a pre-release series by itself.
+
+### Dry run
+
+`release.yml` also runs on every pull request: it checks that the workflow matches the dist configuration and builds all four archives, which it uploads as workflow artifacts. It publishes nothing.
+
+### If something fails
+
+- release-plz failed after a release pull request was merged: re-run that failed run. A later run won't tag, because only the push that merged the release pull request does.
+- A release build failed after the tag was pushed: nothing is published. Re-run the failed jobs. If the code needs a fix, release a new version.
+
+### One-time setup
+
+release-plz needs a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) in the repository secret `RELEASE_PLZ_TOKEN`. The default `GITHUB_TOKEN` won't do: tags and pull requests made with it start no workflows, so the release would never build and the release pull request would get no CI.
+
+1. In GitHub, open Settings, Developer settings, Personal access tokens, Fine-grained tokens, and generate a token.
+2. Resource owner `brentm5`; repository access "Only select repositories", `gutcheck`.
+3. Repository permissions: **Contents** read and write, **Pull requests** read and write. GitHub adds **Metadata** read-only. Nothing else.
+4. Store it with `gh secret set RELEASE_PLZ_TOKEN --repo brentm5/gutcheck`, which prompts for the value.
+
+The release pull request and tags are made as the token's owner. When the token expires, release-plz fails; generate a new one and set the secret again. Because the token creates the pull request, the repository setting "Allow GitHub Actions to create and approve pull requests" can stay off.
+
+### Changing the release setup
+
+`release.yml` is generated: don't edit it. Change `dist-workspace.toml` or `.github/release-build-setup.yml`, then regenerate it with the dist version in `dist-workspace.toml`:
+
+```bash
+mise x github:axodotdev/cargo-dist@0.34.0 -- dist generate
+mise x github:axodotdev/cargo-dist@0.34.0 -- dist plan   # what a release would contain
+```
+
+The action pins in `release.yml` come from `[dist.github-action-commits]` in `dist-workspace.toml`. The steps run before each build are in [`.github/actions/release-setup`](../.github/actions/release-setup/action.yml). dist installs itself in CI with its own installer script, pinned to its version.

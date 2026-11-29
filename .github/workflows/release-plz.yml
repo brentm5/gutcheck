@@ -1,0 +1,85 @@
+# Opens and updates the release pull request, and tags the release when it is
+# merged. The tag starts release.yml. See docs/development.md#releases.
+name: Release-plz
+
+on:
+  push:
+    branches: [main]
+
+# Everything that writes uses RELEASE_PLZ_TOKEN: GitHub starts no workflows for
+# tags and pull requests made with the default GITHUB_TOKEN.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Push the tag, if this push merged a release pull request. No concurrency
+  # group: GitHub may drop a pending run, and with it the release.
+  release:
+    name: Tag release
+    if: ${{ github.repository_owner == 'brentm5' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install_args: rust
+      - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+
+  # Runs after `release`, so that it sees a tag that job has just pushed.
+  release-pr:
+    name: Release pull request
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release-plz-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install_args: rust usage
+      - id: release-plz
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+
+      # gutcheck.usage.kdl contains the version, and a test compares it with the
+      # binary, so a version bump has to regenerate it. The commit is authored by
+      # a bot: release-plz closes a release pull request that a person has added
+      # commits to, instead of updating it.
+      - name: Regenerate the Usage spec on the release branch
+        if: ${{ steps.release-plz.outputs.prs_created == 'true' }}
+        env:
+          BRANCH: ${{ fromJSON(steps.release-plz.outputs.pr).head_branch }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+        run: |
+          git fetch origin "$BRANCH"
+          git checkout --force --detach FETCH_HEAD
+          mise run spec:usage
+          if git diff --quiet -- gutcheck.usage.kdl; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'chore: regenerate the Usage spec' -- gutcheck.usage.kdl
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+            push origin "HEAD:refs/heads/$BRANCH"
