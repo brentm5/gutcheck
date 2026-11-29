@@ -10,7 +10,7 @@ mod output;
 use cli::{AskCommand, AuthCommand, Cli, Command, McpCommand};
 
 use gutcheck::api::{Answer, ChoiceCriteria, NoulCriteria, Question};
-use gutcheck::auth::{API_KEY_VAR, STATUS_NO_KEY, find, status_line};
+use gutcheck::auth::{API_KEY_VAR, STATUS_NO_KEY, find, is_rejection, status_line};
 use gutcheck::{
     Client, Error, KeyStore, MAX_BODY_BYTES, Overrides, Settings, check_body_size, resolve_api_key,
 };
@@ -204,14 +204,16 @@ async fn auth_status(settings: &Settings) -> Result<ExitCode, Error> {
         return Ok(ExitCode::FAILURE);
     };
     let check = Client::new(settings, &key)?.validate_auth().await;
-    let (line, valid) = status_line(source, &check);
-    print_line(&line)?;
+    print_line(&status_line(source, &check))?;
     match check {
-        _ if valid => Ok(ExitCode::SUCCESS),
-        Err(error) if !gutcheck::auth::is_rejection(&error) => Err(error),
-        Err(_) | Ok(()) => Ok(ExitCode::FAILURE),
+        Ok(()) => Ok(ExitCode::SUCCESS),
+        Err(error) if !is_rejection(&error) => Err(error),
+        Err(_) => Ok(ExitCode::FAILURE),
     }
 }
+
+/// The most `auth login` reads from stdin; a key is far shorter.
+const MAX_LOGIN_LINE: u64 = 1 << 16;
 
 /// The key for `auth login`: a hidden prompt on a terminal, otherwise one line
 /// of stdin. There is no flag for it, so it stays out of argv and shell history.
@@ -221,8 +223,7 @@ fn read_login_key() -> Result<String, Error> {
         return rpassword::prompt_password("TypeSafe API key: ").map_err(read_error);
     }
     let mut line = String::new();
-    // One line is enough; a key is far shorter than this limit.
-    let limited = std::io::Read::take(io::stdin().lock(), 1 << 16);
+    let limited = std::io::Read::take(io::stdin().lock(), MAX_LOGIN_LINE);
     std::io::BufRead::read_line(&mut io::BufReader::new(limited), &mut line).map_err(read_error)?;
     Ok(line)
 }

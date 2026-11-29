@@ -44,7 +44,8 @@ impl KeyStore {
     #[cfg(target_os = "macos")]
     pub fn system() -> Result<Self, Error> {
         let store: std::sync::Arc<keyring_core::api::CredentialStore> =
-            apple_native_keyring_store::keychain::Store::new().map_err(keychain_error)?;
+            apple_native_keyring_store::keychain::Store::new()
+                .map_err(|e| keychain_error("use the Keychain", e))?;
         Self::in_store(&store)
     }
 
@@ -58,7 +59,8 @@ impl KeyStore {
     pub fn in_store(
         store: &std::sync::Arc<keyring_core::api::CredentialStore>,
     ) -> Result<Self, Error> {
-        let entry = Entry::new_in_store(store, SERVICE, ACCOUNT).map_err(keychain_error)?;
+        let entry = Entry::new_in_store(store, SERVICE, ACCOUNT)
+            .map_err(|e| keychain_error("use the Keychain", e))?;
         Ok(Self { entry: Some(entry) })
     }
 
@@ -70,7 +72,7 @@ impl KeyStore {
         match entry.get_password() {
             Ok(key) => Ok(Some(key)),
             Err(keyring_core::Error::NoEntry) => Ok(None),
-            Err(error) => Err(read_error(error)),
+            Err(error) => Err(keychain_error("read the API key from the Keychain", error)),
         }
     }
 
@@ -82,16 +84,12 @@ impl KeyStore {
             return Err(Error::Usage("the API key is empty".to_owned()));
         }
         if key.chars().any(char::is_control) {
-            return Err(Error::Usage(
-                "the API key contains invalid characters".to_owned(),
-            ));
+            return Err(invalid_key_error("the API key"));
         }
         let entry = self.supported()?;
-        entry.set_password(key).map_err(|error| {
-            Error::Keychain(format!(
-                "could not store the API key in the Keychain: {error}"
-            ))
-        })
+        entry
+            .set_password(key)
+            .map_err(|e| keychain_error("store the API key in the Keychain", e))
     }
 
     /// Deletes the stored key. Succeeds when there is none.
@@ -99,9 +97,10 @@ impl KeyStore {
         let entry = self.supported()?;
         match entry.delete_credential() {
             Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
-            Err(error) => Err(Error::Keychain(format!(
-                "could not remove the API key from the Keychain: {error}"
-            ))),
+            Err(error) => Err(keychain_error(
+                "remove the API key from the Keychain",
+                error,
+            )),
         }
     }
 
@@ -112,14 +111,15 @@ impl KeyStore {
     }
 }
 
-fn keychain_error(error: keyring_core::Error) -> Error {
-    Error::Keychain(format!("could not use the Keychain: {error}"))
+/// A Keychain failure while trying to `action`, e.g. "read the API key".
+fn keychain_error(action: &str, error: keyring_core::Error) -> Error {
+    Error::Keychain(format!("could not {action}: {error}"))
 }
 
-fn read_error(error: keyring_core::Error) -> Error {
-    Error::Keychain(format!(
-        "could not read the API key from the Keychain: {error}"
-    ))
+/// The usage error for a `what` (the variable or the key) holding characters a
+/// header can't carry.
+pub(crate) fn invalid_key_error(what: &str) -> Error {
+    Error::Usage(format!("{what} contains invalid characters"))
 }
 
 /// Finds the API key: `TYPESAFE_API_KEY` if it isn't empty, otherwise the
@@ -129,7 +129,7 @@ pub fn resolve_api_key() -> Result<(String, KeySource), Error> {
 }
 
 /// [`resolve_api_key`] with the variable's value and the store given.
-pub fn resolve(
+fn resolve(
     env_value: Option<OsString>,
     store: impl FnOnce() -> Result<KeyStore, Error>,
 ) -> Result<(String, KeySource), Error> {
@@ -147,23 +147,20 @@ pub fn find(
     match env_value.map(OsString::into_string) {
         Some(Ok(key)) if !key.is_empty() => return Ok(Some((key, KeySource::Env))),
         Some(Err(_)) => {
-            return Err(Error::Usage(format!(
-                "{API_KEY_VAR} contains invalid characters"
-            )));
+            return Err(invalid_key_error(API_KEY_VAR));
         }
         Some(Ok(_)) | None => {}
     }
     Ok(store()?.get()?.map(|key| (key, KeySource::Keychain)))
 }
 
-#[cfg(target_os = "macos")]
 fn missing_key_message() -> String {
-    format!("no API key: set {API_KEY_VAR} or run `gutcheck auth login`")
-}
-
-#[cfg(not(target_os = "macos"))]
-fn missing_key_message() -> String {
-    format!("no API key: set {API_KEY_VAR}")
+    let login = if cfg!(target_os = "macos") {
+        " or run `gutcheck auth login`"
+    } else {
+        ""
+    };
+    format!("no API key: set {API_KEY_VAR}{login}")
 }
 
 /// Whether the API said the key is no good (`401` or `403`), as opposed to the
@@ -172,20 +169,19 @@ pub fn is_rejection(error: &Error) -> bool {
     matches!(error, Error::Rejected { details, .. } if matches!(details.status, 401 | 403))
 }
 
-/// The one `auth status` line and whether the key is valid, given where the key
-/// came from and the outcome of checking it. See `docs/cli-interface.md`.
+/// The one `auth status` line, given where the key came from and the outcome of
+/// checking it. See `docs/cli-interface.md`.
 ///
 /// A rejected key (`401`, `403`) is `valid: no`. Any other failed check, such
 /// as a network error, says `unknown`: the key may be fine.
-pub fn status_line(source: KeySource, check: &Result<(), Error>) -> (String, bool) {
+pub fn status_line(source: KeySource, check: &Result<(), Error>) -> String {
     let source = source.as_str();
     match check {
-        Ok(()) => (format!("source: {source}, valid: yes"), true),
-        Err(error @ Error::Rejected { details, .. }) if is_rejection(error) => (
-            format!("source: {source}, valid: no ({})", details.status),
-            false,
-        ),
-        Err(_) => (format!("source: {source}, valid: unknown"), false),
+        Ok(()) => format!("source: {source}, valid: yes"),
+        Err(error @ Error::Rejected { details, .. }) if is_rejection(error) => {
+            format!("source: {source}, valid: no ({})", details.status)
+        }
+        Err(_) => format!("source: {source}, valid: unknown"),
     }
 }
 
@@ -350,46 +346,32 @@ mod tests {
             details: None,
         };
         let cases = [
-            (KeySource::Env, Ok(()), "source: env, valid: yes", true),
-            (
-                KeySource::Keychain,
-                Ok(()),
-                "source: keychain, valid: yes",
-                true,
-            ),
+            (KeySource::Env, Ok(()), "source: env, valid: yes"),
+            (KeySource::Keychain, Ok(()), "source: keychain, valid: yes"),
             (
                 KeySource::Keychain,
                 Err(rejected(401)),
                 "source: keychain, valid: no (401)",
-                false,
             ),
             (
                 KeySource::Env,
                 Err(rejected(403)),
                 "source: env, valid: no (403)",
-                false,
             ),
             (
                 KeySource::Env,
                 Err(rejected(422)),
                 "source: env, valid: unknown",
-                false,
             ),
             (
                 KeySource::Env,
                 Err(temporary),
                 "source: env, valid: unknown",
-                false,
             ),
-            (
-                KeySource::Env,
-                Err(timeout),
-                "source: env, valid: unknown",
-                false,
-            ),
+            (KeySource::Env, Err(timeout), "source: env, valid: unknown"),
         ];
-        for (source, check, line, valid) in cases {
-            assert_eq!(status_line(source, &check), (line.to_owned(), valid));
+        for (source, check, line) in cases {
+            assert_eq!(status_line(source, &check), line);
         }
     }
 

@@ -17,14 +17,13 @@ use crate::api::{
     Answer, AskRequest, BadRequestBody, Question, SystemOneRequest, SystemOneResponse,
     ValidationBody,
 };
+use crate::auth::{API_KEY_VAR, invalid_key_error};
 use crate::checks::{BODY_TOO_LARGE, check_body_size, check_request};
 use crate::config::Settings;
 use crate::error::{Error, HttpDetails};
 
-use crate::auth::API_KEY_VAR;
-
 fn invalid_key() -> Error {
-    Error::Usage(format!("{API_KEY_VAR} contains invalid characters"))
+    invalid_key_error(API_KEY_VAR)
 }
 
 /// The wait between attempts. Fixed for users; only tests shorten it.

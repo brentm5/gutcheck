@@ -10,7 +10,7 @@ pub mod client;
 pub mod config;
 pub mod error;
 
-pub use auth::{KeySource, KeyStore, resolve_api_key};
+pub use auth::{KeyStore, resolve_api_key};
 pub use checks::{MAX_BODY_BYTES, MAX_CHOICE_OPTIONS, MAX_SCORE_LEVELS, check_body_size};
 pub use client::Client;
 pub use config::{Overrides, Settings, parse_duration};
