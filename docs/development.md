@@ -48,13 +48,13 @@ cargo run -- --version        # run it
 
 Usage 7.3.0 is pinned in `mise.toml`. `mise run lint` includes `usage lint --warnings-as-errors gutcheck.usage.kdl` through `lint:usage`.
 
-The executable uses `usage-rs` 7.3.0. `src/cli.rs` defines its parser and metadata, and the binary exports them through `__usage_spec__`. Package metadata comes from Cargo. Regenerate the checked-in spec after changing the CLI or package version:
+The executable uses `usage-rs` 7.3.0. `src/cli.rs` defines its parser and metadata, and the binary exports them through `__usage_spec__`. Package metadata comes from Cargo. The checked-in spec leaves out the version, which `spec:usage` removes. Regenerate it after changing the CLI or other package metadata:
 
 ```bash
 mise run spec:usage
 ```
 
-A test compares the checked-in file with the binary's export, so stale declarations or package metadata fail the test suite. The generated file lists only implemented commands; planned commands remain in the design docs. Generate a reference or shell completion script without calling the API:
+A test compares the checked-in file with the binary's export, apart from the version, so stale declarations or package metadata fail the test suite. The generated file lists only implemented commands; planned commands remain in the design docs. Generate a reference or shell completion script without calling the API:
 
 ```bash
 mise exec -- usage generate markdown --file gutcheck.usage.kdl --out-file /tmp/gutcheck-cli.md
@@ -113,7 +113,7 @@ Workflows pin every action to an exact commit SHA, never a tag, with the version
 ### Cutting a release
 
 1. Merge pull requests into `main` as usual, with [conventional commits](https://www.conventionalcommits.org/).
-2. [`release-plz.yml`](../.github/workflows/release-plz.yml) opens or updates a release pull request titled `chore: release vX.Y.Z`. It bumps the version in `Cargo.toml`, `Cargo.lock` and `gutcheck.usage.kdl`, and adds the `CHANGELOG.md` section.
+2. [`release-plz.yml`](../.github/workflows/release-plz.yml) opens or updates a release pull request titled `chore: release vX.Y.Z`. It bumps the version in `Cargo.toml` and `Cargo.lock`, and adds the `CHANGELOG.md` section.
 3. Review it, and check that `spec/openapi.json` is current (`mise run spec:update`, in a separate pull request if it changed).
 4. Merge it with a merge commit. release-plz pushes the `vX.Y.Z` tag.
 5. The tag starts [`release.yml`](../.github/workflows/release.yml), which builds the four targets and publishes the GitHub release, with the changelog section as its notes.

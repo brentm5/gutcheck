@@ -90,5 +90,6 @@ set -eu
 usage_spec_tmp=$(mktemp)
 trap 'rm -f "$usage_spec_tmp"' EXIT
 cargo run --locked --quiet -- __usage_spec__ > "$usage_spec_tmp"
-mv "$usage_spec_tmp" gutcheck.usage.kdl
+# Without the version, so that a release's version bump doesn't change the file.
+sed '/^version "/d' "$usage_spec_tmp" > gutcheck.usage.kdl
 """

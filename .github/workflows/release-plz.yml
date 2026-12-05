@@ -51,31 +51,8 @@ jobs:
           persist-credentials: false
           token: ${{ secrets.RELEASE_PLZ_TOKEN }}
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-      - id: release-plz
-        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+      - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
         with:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
-
-      # gutcheck.usage.kdl contains the version, and a test compares it with the
-      # binary, so a version bump has to regenerate it. The commit is authored by
-      # a bot: release-plz closes a release pull request that a person has added
-      # commits to, instead of updating it.
-      - name: Regenerate the Usage spec on the release branch
-        if: ${{ steps.release-plz.outputs.prs_created == 'true' }}
-        env:
-          BRANCH: ${{ fromJSON(steps.release-plz.outputs.pr).head_branch }}
-          GH_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
-        run: |
-          git fetch origin "$BRANCH"
-          git checkout --force --detach FETCH_HEAD
-          mise run spec:usage
-          if git diff --quiet -- gutcheck.usage.kdl; then
-            exit 0
-          fi
-          git -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m 'chore: regenerate the Usage spec' -- gutcheck.usage.kdl
-          git -c credential.helper= -c credential.helper='!gh auth git-credential' \
-            push origin "HEAD:refs/heads/$BRANCH"

@@ -1197,12 +1197,21 @@ async fn state_flag_works_in_a_while_read_loop() {
 
 #[test]
 fn usage_spec_matches_the_executable() {
-    gutcheck()
+    // The committed spec leaves out the version, so that a release's version bump
+    // doesn't change it.
+    let output = gutcheck()
         .arg("__usage_spec__")
         .env_remove("TYPESAFE_API_KEY")
-        .assert()
-        .success()
-        .stdout(include_str!("../gutcheck.usage.kdl"));
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let spec = String::from_utf8(output.stdout).unwrap();
+    let version = format!("version \"{}\"\n", env!("CARGO_PKG_VERSION"));
+    assert!(spec.contains(&version), "{spec}");
+    assert_eq!(
+        spec.replacen(&version, "", 1),
+        include_str!("../gutcheck.usage.kdl")
+    );
 }
 
 #[test]
