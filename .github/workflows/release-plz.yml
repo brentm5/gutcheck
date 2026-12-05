@@ -29,8 +29,6 @@ jobs:
           persist-credentials: false
           token: ${{ secrets.RELEASE_PLZ_TOKEN }}
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install_args: rust
       - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
         with:
           command: release
@@ -53,8 +51,6 @@ jobs:
           persist-credentials: false
           token: ${{ secrets.RELEASE_PLZ_TOKEN }}
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install_args: rust usage
       - id: release-plz
         uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
         with:

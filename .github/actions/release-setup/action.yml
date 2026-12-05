@@ -7,11 +7,10 @@ description: Install the pinned tools and generate shell completions
 runs:
   using: composite
   steps:
-    # The pinned Rust, so releases are built with the same toolchain as CI, and
-    # the Usage CLI, which generates the completions.
+    # Every tool in mise.toml: releases are built with the same Rust as CI, and
+    # the completions need the Usage CLI.
     - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
       with:
-        install_args: rust usage
         cache: "false"
     - run: mise run completions
       shell: bash
