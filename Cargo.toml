@@ -37,3 +37,12 @@ wiremock = "0.6.5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }
+
+# dist skips `publish = false` packages unless told otherwise.
+[package.metadata.dist]
+dist = true
+
+# The profile dist builds releases with.
+[profile.dist]
+inherits = "release"
+lto = "thin"

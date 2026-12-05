@@ -1,6 +1,8 @@
 [global]
 # Paragraphs stay on one line; editors soft-wrap, and diffs stay readable.
 disable = ["MD013"]
+# Written by release-plz, which repeats headings and doesn't follow these rules.
+exclude = ["CHANGELOG.md"]
 
 [MD060]
 # Align table columns so tables read cleanly as plain text.

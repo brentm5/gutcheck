@@ -1,0 +1,58 @@
+# Opens and updates the release pull request, and tags the release when it is
+# merged. The tag starts release.yml. See docs/development.md#releases.
+name: Release-plz
+
+on:
+  push:
+    branches: [main]
+
+# Everything that writes uses RELEASE_PLZ_TOKEN: GitHub starts no workflows for
+# tags and pull requests made with the default GITHUB_TOKEN.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Push the tag, if this push merged a release pull request. No concurrency
+  # group: GitHub may drop a pending run, and with it the release.
+  release:
+    name: Tag release
+    if: ${{ github.repository_owner == 'brentm5' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+
+  # Runs after `release`, so that it sees a tag that job has just pushed.
+  release-pr:
+    name: Release pull request
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release-plz-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}

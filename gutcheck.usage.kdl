@@ -1,7 +1,6 @@
 min_usage_version "7.3.0"
 name gutcheck
 bin gutcheck
-version "0.1.0"
 license Apache-2.0
 repository "https://github.com/brentm5/gutcheck"
 about "Ask TypeSafe's Jev model quick, structured questions from the shell or over MCP"

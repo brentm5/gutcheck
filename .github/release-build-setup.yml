@@ -1,0 +1,4 @@
+# Steps dist adds to .github/workflows/release.yml before it builds each target.
+# After changing this file, run `dist generate` (see docs/development.md#releases).
+- name: Install tools and generate completions
+  uses: ./.github/actions/release-setup

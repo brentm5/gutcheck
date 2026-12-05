@@ -108,7 +108,7 @@ Command handlers only parse input and format output. Validation, HTTP, retries a
 
 ### CLI parsing and specification
 
-The Rust declarations in `src/cli.rs` are the executable CLI's source of truth. `usage-rs` generates help and the `__usage_spec__` endpoint from the same metadata. Version, license, repository and the root description come from Cargo's package environment variables. The checked-in `gutcheck.usage.kdl` is generated with `mise run spec:usage`, and a test compares it with the binary's exported spec. It lists implemented commands only; future commands stay in the design docs until implemented.
+The Rust declarations in `src/cli.rs` are the executable CLI's source of truth. `usage-rs` generates help and the `__usage_spec__` endpoint from the same metadata. Version, license, repository and the root description come from Cargo's package environment variables. The checked-in `gutcheck.usage.kdl` is generated with `mise run spec:usage`, and a test compares it with the binary's exported spec. The checked-in file leaves out the version. It lists implemented commands only; future commands stay in the design docs until implemented.
 
 Use `embedded_outcome` so `main` controls the process's exit status: requested help (`-h`, `--help`, `help`), `--version` and spec output print to stdout and exit `0`, and usage errors map to the project's error code `1`. A missing command, such as `gutcheck` or `gutcheck ask` on its own, is a usage error: it prints help to stderr and exits `1`, so a script with an incomplete command fails instead of succeeding silently. Set `unknown_flags = "error"` and `args_override_self = false` on the relevant command declarations to retain strict parsing. CLI-specific value types implement `FromStr`; the duration wrapper reuses the core duration parser. The threshold also declares portable validation so the generated KDL reports the same constraint without exposing conversion-expression errors.
 
@@ -138,7 +138,7 @@ The pinned version is the latest stable release when it's set. It's bumped on pu
 
 ## Distribution
 
-[dist](https://opensource.axo.dev/cargo-dist/) builds release binaries and publishes them as GitHub releases.
+[dist](https://opensource.axo.dev/cargo-dist/) builds release binaries and publishes them as GitHub releases. It is configured in `dist-workspace.toml`, which pins the dist version.
 
 | Platform | Targets                                                            |
 | -------- | ------------------------------------------------------------------ |
@@ -147,6 +147,20 @@ The pinned version is the latest stable release when it's set. It's bumped on pu
 
 License: Apache 2.0 (`LICENSE` at the repo root, `license = "Apache-2.0"` in `Cargo.toml`). dist includes it in each release archive.
 
+There is one `.tar.xz` archive per target, named `gutcheck-<target>.tar.xz`, with a SHA256 checksum file next to it and one `sha256.sum` for the whole release. dist also attaches a source tarball. Each archive holds the binary, `LICENSE`, `README.md`, `CHANGELOG.md` and a `completions/` directory.
+
+`Cargo.toml` keeps `publish = false`, so it also sets `dist = true` under `[package.metadata.dist]`: dist skips unpublished packages otherwise. Release builds use dist's `dist` profile (`release` with thin LTO) and the Rust pinned in `mise.toml`.
+
+### Shell completions
+
+| Shell | File in the archive         | Install as (for example)                      |
+| ----- | --------------------------- | --------------------------------------------- |
+| bash  | `completions/gutcheck.bash` | source it from `~/.bashrc`                    |
+| zsh   | `completions/_gutcheck`     | `_gutcheck` in a directory on `fpath`         |
+| fish  | `completions/gutcheck.fish` | `~/.config/fish/completions/gutcheck.fish`    |
+
+They are generated with `usage generate completion` from `gutcheck.usage.kdl` while each release is built (`mise run completions`), and aren't committed. The scripts call the [Usage](https://usage.jdx.dev) CLI when you press Tab, so `usage` must be installed to use them; the bash script also needs [bash-completion](https://github.com/scop/bash-completion).
+
 Install channels:
 
 - **GitHub releases:** download the archive for your platform.
@@ -154,4 +168,4 @@ Install channels:
 
 Not at launch: Windows builds (later), Homebrew, crates.io, other package managers.
 
-The release process itself (versioning, tagging, changelog, CI workflow) isn't decided yet. See [`development.md`](development.md#deferred).
+Versions, tags and `CHANGELOG.md` come from [release-plz](https://release-plz.dev). The steps are in [`development.md`](development.md#releases).
