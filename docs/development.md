@@ -139,7 +139,7 @@ A tag's version must match the version in `Cargo.toml`, or the release workflow 
 [`release.yml`](../.github/workflows/release.yml) is written by hand. It has two jobs:
 
 1. **Build**, once per target, each on a runner of that architecture. It installs the tools in `mise.toml`, which include the musl targets, and runs `mise run release` with no cache, naming the target in `CARGO_BUILD_TARGET`. Linux targets also install `musl-tools`. It then runs the binary, checks that a Linux binary is statically linked, and uploads it as a workflow artifact.
-2. **Publish**, for tags only. It writes `sha256.sum` and creates the release with `gh release create`. It is the only job with write permission.
+2. **Publish**, for tags only. It writes `sha256.sum`, attests the build provenance of the binaries listed in it with [`actions/attest`](https://github.com/actions/attest), and creates the release with `gh release create`. A failed attestation publishes nothing. It is the only job with write permissions: `contents`, `id-token` and `attestations`.
 
 ### Dry run
 

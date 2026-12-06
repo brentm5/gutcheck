@@ -158,6 +158,18 @@ Release builds use Cargo's `release` profile with thin LTO and the Rust pinned i
 
 Shell completions aren't shipped as files: `gutcheck completion <shell>` prints them ([`cli-interface.md`](cli-interface.md#gutcheck-completion-shell)).
 
+### Verifying a download
+
+Each binary has a signed [build provenance attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations), which shows that this repository's release workflow built it. Check a downloaded file with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify gutcheck-linux-amd64 \
+  --repo brentm5/gutcheck \
+  --signer-workflow brentm5/gutcheck/.github/workflows/release.yml
+```
+
+It matches the file's contents, so a renamed copy verifies too. `sha256sum --check --ignore-missing sha256.sum` (macOS: `shasum -a 256`) only detects a damaged download. Releases up to v0.1.0 have no attestations.
+
 Install channels:
 
 - **GitHub releases:** download the executable for your platform, rename it to `gutcheck`, make it executable (`chmod +x`) and put it on `PATH`.
