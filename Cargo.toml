@@ -1,6 +1,6 @@
 [package]
 name = "gutcheck"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Ask TypeSafe's Jev model quick, structured questions from the shell or over MCP"
