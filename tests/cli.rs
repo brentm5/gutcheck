@@ -15,6 +15,15 @@ fn gutcheck() -> Command {
     Command::cargo_bin("gutcheck").expect("binary should build")
 }
 
+/// `gutcheck` with no API key and no home directory, so no config file either.
+fn gutcheck_without_setup() -> Command {
+    let mut command = gutcheck();
+    command
+        .env_remove("TYPESAFE_API_KEY")
+        .env("HOME", "/nonexistent");
+    command
+}
+
 /// A config file that points at `server` and doesn't retry.
 fn config_for(server: &MockServer) -> NamedTempFile {
     config_with(&format!("base_url = {:?}\nretries = 0", server.uri()))
@@ -55,10 +64,8 @@ fn version_prints_name_and_version() {
 
 #[test]
 fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
-    let output = gutcheck()
+    let output = gutcheck_without_setup()
         .arg("skill")
-        .env_remove("TYPESAFE_API_KEY")
-        .env("HOME", "/nonexistent")
         .write_stdin("ignored")
         .assert()
         .success()
@@ -79,10 +86,8 @@ fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
 #[case("powershell")]
 #[case("zsh")]
 fn completion_prints_a_script_that_calls_gutcheck(#[case] shell: &str) {
-    gutcheck()
+    gutcheck_without_setup()
         .args(["completion", shell])
-        .env_remove("TYPESAFE_API_KEY")
-        .env("HOME", "/nonexistent")
         .assert()
         .success()
         .stderr("")
@@ -100,7 +105,7 @@ fn completion_rejects_other_arguments(#[case] args: &[&str]) {
 
 #[test]
 fn completion_scripts_get_their_candidates_from_the_binary() {
-    gutcheck()
+    gutcheck_without_setup()
         .args([
             "__complete_word__",
             "--shell",
@@ -108,8 +113,6 @@ fn completion_scripts_get_their_candidates_from_the_binary() {
             "--line",
             "gutcheck ask ",
         ])
-        .env_remove("TYPESAFE_API_KEY")
-        .env("HOME", "/nonexistent")
         .assert()
         .success()
         .stdout(predicate::str::contains("choice"))

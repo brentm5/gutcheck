@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Tag runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -32,28 +37,27 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      TARGET: ${{ matrix.target }}
       CARGO_BUILD_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Fails a mistagged release before spending time on the build.
-      - name: Check that the tag matches Cargo.toml
-        if: github.event_name == 'push'
-        run: |
-          version=$(sed -n '/^\[package\]/,/^$/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "error: tag $GITHUB_REF_NAME does not match version $version in Cargo.toml" >&2
-            exit 1
-          fi
-
       # The tools in mise.toml, so releases are built with the same Rust as CI.
       # No cache: release builds start from nothing.
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
         with:
           cache: "false"
+
+      # Fails a mistagged release before spending time on the build.
+      - name: Check that the tag matches Cargo.toml
+        if: github.event_name == 'push'
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "error: tag $GITHUB_REF_NAME does not match version $version in Cargo.toml" >&2
+            exit 1
+          fi
 
       # The C compiler for the dependencies that build C code.
       - name: Install musl tools
@@ -71,7 +75,7 @@ jobs:
         run: |
           binary=$(echo dist/gutcheck-*)
           "$binary" --version
-          if [[ "$TARGET" == *-linux-musl ]]; then
+          if [[ "$CARGO_BUILD_TARGET" == *-linux-musl ]]; then
             file "$binary" | tee /dev/stderr | grep -qE 'statically linked|static-pie linked'
           fi
 
@@ -120,7 +124,7 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           # The section's heading, without its link: "0.1.0 - 2026-12-05".
-          title=$(awk -v v="$version" 'index($0, "## [" v "]") == 1 { sub(/^## \[/, ""); sub(/\]\([^)]*\)/, ""); sub(/\]/, ""); print; exit }' CHANGELOG.md)
+          title=$(awk -v v="$version" 'index($0, "## [" v "]") == 1 { sub(/^## \[/, ""); sub(/\](\([^)]*\))?/, ""); print; exit }' CHANGELOG.md)
           # Everything up to the next version's heading.
           awk -v v="$version" '/^## \[/ { found = index($0, "## [" v "]") == 1; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if [[ -z "$title" ]] || ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then

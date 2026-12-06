@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, IsTerminal, Write};
@@ -89,13 +90,15 @@ async fn cli_main() -> ExitCode {
 }
 
 async fn run(cli: Cli, verbose: bool) -> Result<ExitCode, Error> {
-    // The skill needs no settings or API key, so it works with no config at all.
-    if let Command::Skill(_) = cli.command {
-        return write_output(io::stdout(), SKILL).map(|()| ExitCode::SUCCESS);
-    }
-    // Nor does a completion script, which a shell's startup file may run.
-    if let Command::Completion(args) = &cli.command {
-        return write_output(io::stdout(), &args.script()).map(|()| ExitCode::SUCCESS);
+    // The skill and the completion scripts need no settings or API key, so they
+    // work with no config at all, and from a shell's startup file.
+    let printed: Option<Cow<'_, str>> = match &cli.command {
+        Command::Skill(_) => Some(SKILL.into()),
+        Command::Completion(args) => Some(args.script().into()),
+        _ => None,
+    };
+    if let Some(text) = printed {
+        return write_output(io::stdout(), &text).map(|()| ExitCode::SUCCESS);
     }
     // Storing and removing the key need no settings, so a broken config can't
     // stop someone from fixing their login.
