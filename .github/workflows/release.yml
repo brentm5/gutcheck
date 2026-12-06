@@ -69,9 +69,10 @@ jobs:
       # dist/ holds only the one asset `mise run release` just built.
       - name: Check the binary
         run: |
-          dist/gutcheck-* --version
+          binary=$(echo dist/gutcheck-*)
+          "$binary" --version
           if [[ "$TARGET" == *-linux-musl ]]; then
-            file dist/gutcheck-* | tee /dev/stderr | grep -qE 'statically linked|static-pie linked'
+            file "$binary" | tee /dev/stderr | grep -qE 'statically linked|static-pie linked'
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
