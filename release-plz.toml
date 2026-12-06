@@ -4,7 +4,7 @@
 # Versions come from git tags: nothing is published to crates.io.
 git_only = true
 git_tag_name = "v{{ version }}"
-# dist creates the GitHub release when it sees the tag.
+# .github/workflows/release.yml creates the GitHub release when it sees the tag.
 git_release_enable = false
 # Tag only when a release pull request is merged, not on every push to main.
 release_always = false
