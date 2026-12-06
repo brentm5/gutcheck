@@ -1,7 +1,8 @@
 [tools]
 jq = "1.8.2"
 rumdl = "0.3.2"
-rust = { version = "1.99.1", components = "clippy,rustfmt" }
+# The musl targets are for the static Linux release binaries.
+rust = { version = "1.99.1", components = "clippy,rustfmt", targets = "aarch64-unknown-linux-musl,x86_64-unknown-linux-musl" }
 usage = "7.3.0"
 
 [tasks."lint:md"]
@@ -35,6 +36,17 @@ depends = ["fmt:md", "fmt:rust"]
 [tasks.build]
 description = "Build the release binary (target/release/gutcheck)"
 run = "cargo build --release"
+
+[tasks.release]
+description = "Build a release asset, dist/gutcheck-<target> (target: CARGO_BUILD_TARGET, else this machine's)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+target="${CARGO_BUILD_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}"
+cargo build --release --locked --target "$target"
+mkdir -p dist
+cp "target/$target/release/gutcheck" "dist/gutcheck-$target"
+"""
 
 [tasks.test]
 description = "Run all tests"

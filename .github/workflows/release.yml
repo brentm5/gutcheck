@@ -25,15 +25,15 @@ jobs:
             runner: macos-15
           - target: x86_64-apple-darwin
             runner: macos-15-intel
-          # The oldest Ubuntu runners, as the musl C toolchain comes from them.
           - target: aarch64-unknown-linux-musl
-            runner: ubuntu-22.04-arm
+            runner: ubuntu-24.04-arm
           - target: x86_64-unknown-linux-musl
-            runner: ubuntu-22.04
+            runner: ubuntu-24.04
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
       TARGET: ${{ matrix.target }}
+      CARGO_BUILD_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,11 +63,7 @@ jobs:
           sudo apt-get install -y musl-tools
 
       - name: Build
-        run: |
-          rustup target add "$TARGET"
-          cargo build --release --locked --target "$TARGET"
-          mkdir dist
-          cp "target/$TARGET/release/gutcheck" "dist/gutcheck-$TARGET"
+        run: mise run release
 
       # Each target is built on its own architecture, so the binary runs here.
       - name: Check the binary

@@ -35,6 +35,7 @@ cargo run -- --version        # run it
 | `mise run lint:usage`  | Validate `gutcheck.usage.kdl`, treating warnings as errors                                           |
 | `mise run fmt:rust`    | Format Rust with `cargo fmt`                                                                         |
 | `mise run build`       | Build the release binary at `target/release/gutcheck` with `cargo build --release`                   |
+| `mise run release`     | Build a release asset, `dist/gutcheck-<target>`, for `CARGO_BUILD_TARGET` or this machine            |
 | `mise run test`        | Run all tests with `cargo test`                                                                      |
 | `mise run eval`        | Run the manual evaluation suite against the real API ([`testing.md`](testing.md#manual-evaluations)) |
 | `mise run lock`        | Update `mise.lock` for Linux and macOS after changing a tool version in `mise.toml`                  |
@@ -137,7 +138,7 @@ A tag's version must match the version in `Cargo.toml`, or the release workflow 
 
 [`release.yml`](../.github/workflows/release.yml) is written by hand. It has two jobs:
 
-1. **Build**, once per target, each on a runner of that architecture. It installs the tools in `mise.toml`, adds the target with `rustup`, and runs `cargo build --release --locked` with no cache. Linux targets also install `musl-tools`. It then runs the binary, checks that a Linux binary is statically linked, and uploads it as a workflow artifact.
+1. **Build**, once per target, each on a runner of that architecture. It installs the tools in `mise.toml`, which include the musl targets, and runs `mise run release` with no cache, naming the target in `CARGO_BUILD_TARGET`. Linux targets also install `musl-tools`. It then runs the binary, checks that a Linux binary is statically linked, and uploads it as a workflow artifact.
 2. **Publish**, for tags only. It writes `sha256.sum` and creates the release with `gh release create`. It is the only job with write permission.
 
 ### Dry run
