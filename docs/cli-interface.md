@@ -120,11 +120,11 @@ Prints the completion script for `bash`, `elvish`, `fish`, `nu`, `powershell` or
 
 The script comes from usage-rs's [native completions](https://usage.jdx.dev/rust/completions). It holds no list of commands: on Tab it asks the installed `gutcheck` (through the hidden `__complete_word__` command), so it doesn't go stale after an upgrade and doesn't need the `usage` CLI. The bash script doesn't need bash-completion either.
 
-| Shell | Install, for example                                                                         |
-| ----- | -------------------------------------------------------------------------------------------- |
-| bash  | add `source <(gutcheck completion bash)` to `~/.bashrc`                                      |
-| zsh   | `gutcheck completion zsh > <a directory on fpath>/_gutcheck`                                 |
-| fish  | `gutcheck completion fish > ~/.config/fish/completions/gutcheck.fish`                        |
+| Shell | Install, for example                                                  |
+| ----- | --------------------------------------------------------------------- |
+| bash  | add `eval "$(gutcheck completion bash)"` to `~/.bashrc`               |
+| zsh   | `gutcheck completion zsh > <a directory on fpath>/_gutcheck`          |
+| fish  | `gutcheck completion fish > ~/.config/fish/completions/gutcheck.fish` |
 
 usage-rs's ready-made `completion` command also has `--install`, which writes the script into the shell's directory. `gutcheck` declares its own command without it.
 
