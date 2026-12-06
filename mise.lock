@@ -67,6 +67,7 @@ specifiers = ["1.99.1"]
 
 [tools.rust.options]
 components = "clippy,rustfmt"
+targets = "aarch64-unknown-linux-musl,x86_64-unknown-linux-musl"
 
 [[tools.usage]]
 version = "7.3.0"

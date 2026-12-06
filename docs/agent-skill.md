@@ -27,7 +27,7 @@ TypeSafe publishes its own [agent skill](https://docs.typesafe.ai/agent-skill.md
 
 `gutcheck skill` only prints the skill to stdout. There is no install command: redirecting the output into an agent's skills directory is enough, and it means `gutcheck` doesn't have to track where each agent keeps its skills.
 
-`gutcheck skill` is the one command that isn't under a command group (see [`cli-interface.md`](cli-interface.md)).
+`gutcheck skill`, like `gutcheck completion`, isn't under a command group (see [`cli-interface.md`](cli-interface.md)).
 
 ## CLI only
 

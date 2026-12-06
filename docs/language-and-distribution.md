@@ -138,33 +138,44 @@ The pinned version is the latest stable release when it's set. It's bumped on pu
 
 ## Distribution
 
-[dist](https://opensource.axo.dev/cargo-dist/) builds release binaries and publishes them as GitHub releases. It is configured in `dist-workspace.toml`, which pins the dist version.
+[`release.yml`](../.github/workflows/release.yml) builds release binaries and publishes them as GitHub releases ([`development.md`](development.md#releases)).
 
 | Platform | Targets                                                            |
 | -------- | ------------------------------------------------------------------ |
 | macOS    | `aarch64-apple-darwin`, `x86_64-apple-darwin`                      |
 | Linux    | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` (static) |
 
-License: Apache 2.0 (`LICENSE` at the repo root, `license = "Apache-2.0"` in `Cargo.toml`). dist includes it in each release archive.
+License: Apache 2.0 (`LICENSE` at the repo root, `license = "Apache-2.0"` in `Cargo.toml`).
 
-There is one `.tar.xz` archive per target, named `gutcheck-<target>.tar.xz`, with a SHA256 checksum file next to it and one `sha256.sum` for the whole release. dist also attaches a source tarball. Each archive holds the binary, `LICENSE`, `README.md`, `CHANGELOG.md` and a `completions/` directory.
+A release has exactly five assets:
 
-`Cargo.toml` keeps `publish = false`, so it also sets `dist = true` under `[package.metadata.dist]`: dist skips unpublished packages otherwise. Release builds use dist's `dist` profile (`release` with thin LTO) and the Rust pinned in `mise.toml`.
+- Four raw executables, one per target, named `gutcheck-<os>-<arch>` with no extension: `gutcheck-darwin-arm64`, `gutcheck-darwin-amd64`, `gutcheck-linux-arm64` and `gutcheck-linux-amd64`. `mise run release` maps each target to its name.
+- `sha256.sum`, with the SHA256 checksum of each.
 
-### Shell completions
+There are no archives, per-file checksums or source tarball of our own (GitHub still offers its automatic source downloads). `LICENSE`, `README.md` and `CHANGELOG.md` are in the repository.
 
-| Shell | File in the archive         | Install as (for example)                      |
-| ----- | --------------------------- | --------------------------------------------- |
-| bash  | `completions/gutcheck.bash` | source it from `~/.bashrc`                    |
-| zsh   | `completions/_gutcheck`     | `_gutcheck` in a directory on `fpath`         |
-| fish  | `completions/gutcheck.fish` | `~/.config/fish/completions/gutcheck.fish`    |
+Release builds use Cargo's `release` profile with thin LTO and the Rust pinned in `mise.toml`.
 
-They are generated with `usage generate completion` from `gutcheck.usage.kdl` while each release is built (`mise run completions`), and aren't committed. The scripts call the [Usage](https://usage.jdx.dev) CLI when you press Tab, so `usage` must be installed to use them; the bash script also needs [bash-completion](https://github.com/scop/bash-completion).
+Shell completions aren't shipped as files: `gutcheck completion <shell>` prints them ([`cli-interface.md`](cli-interface.md#gutcheck-completion-shell)).
+
+### Verifying a download
+
+Each binary has a signed [build provenance attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations), which shows that this repository's release workflow built it. Check a downloaded file with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify gutcheck-linux-amd64 \
+  --repo brentm5/gutcheck \
+  --signer-workflow brentm5/gutcheck/.github/workflows/release.yml
+```
+
+It matches the file's contents, so a renamed copy verifies too. `sha256sum --check --ignore-missing sha256.sum` (macOS: `shasum -a 256`) only detects a damaged download. Releases up to v0.1.0 have no attestations.
 
 Install channels:
 
-- **GitHub releases:** download the archive for your platform.
-- **mise:** `mise use github:brentm5/gutcheck`, which installs from the GitHub releases.
+- **GitHub releases:** download the executable for your platform, rename it to `gutcheck`, make it executable (`chmod +x`) and put it on `PATH`.
+- **mise:** `mise use github:brentm5/gutcheck`, which installs from the GitHub releases. mise picks the asset for the platform, names it `gutcheck` and makes it executable.
+
+The macOS binaries aren't signed with a developer certificate or notarized (the linker only signs the Apple silicon one ad hoc). macOS quarantines a file downloaded with a browser and refuses to run it until the attribute is removed (`xattr -d com.apple.quarantine gutcheck`). Downloads by `curl` or mise aren't quarantined.
 
 Not at launch: Windows builds (later), Homebrew, crates.io, other package managers.
 

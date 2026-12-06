@@ -34,6 +34,7 @@ Output goes to stdout as a single line. By default that line is the answer's mai
 | `gutcheck auth status`      | One line: `source: ..., valid: ...`      | —                                  |
 | `gutcheck auth validate`    | Nothing. The exit code is the answer     | —                                  |
 | `gutcheck skill`            | The skill Markdown                       | —                                  |
+| `gutcheck completion`       | The shell's completion script            | —                                  |
 
 **Score decision:** rubric positions are numbered from `0`, and the API's weighted average is returned without snapping to a level or rescaling. Fractional results are valid; plain output follows the numeric formatting rule below. A score summarizes the level probabilities; it is distinct from the confidence field. See [`cli-interface.md`](cli-interface.md#score-levels) for the input rubric and an example.
 

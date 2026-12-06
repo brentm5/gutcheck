@@ -15,6 +15,15 @@ fn gutcheck() -> Command {
     Command::cargo_bin("gutcheck").expect("binary should build")
 }
 
+/// `gutcheck` with no API key and no home directory, so no config file either.
+fn gutcheck_without_setup() -> Command {
+    let mut command = gutcheck();
+    command
+        .env_remove("TYPESAFE_API_KEY")
+        .env("HOME", "/nonexistent");
+    command
+}
+
 /// A config file that points at `server` and doesn't retry.
 fn config_for(server: &MockServer) -> NamedTempFile {
     config_with(&format!("base_url = {:?}\nretries = 0", server.uri()))
@@ -55,10 +64,8 @@ fn version_prints_name_and_version() {
 
 #[test]
 fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
-    let output = gutcheck()
+    let output = gutcheck_without_setup()
         .arg("skill")
-        .env_remove("TYPESAFE_API_KEY")
-        .env("HOME", "/nonexistent")
         .write_stdin("ignored")
         .assert()
         .success()
@@ -69,6 +76,47 @@ fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
     let text = String::from_utf8(output).unwrap();
     assert_eq!(text, include_str!("../skills/gutcheck/SKILL.md"));
     assert!(text.starts_with("---\nname: gutcheck\n"));
+}
+
+#[rstest]
+#[case("bash")]
+#[case("elvish")]
+#[case("fish")]
+#[case("nu")]
+#[case("powershell")]
+#[case("zsh")]
+fn completion_prints_a_script_that_calls_gutcheck(#[case] shell: &str) {
+    gutcheck_without_setup()
+        .args(["completion", shell])
+        .assert()
+        .success()
+        .stderr("")
+        .stdout(predicate::str::contains("__complete_word__"))
+        .stdout(predicate::str::contains("usage complete-word").not());
+}
+
+#[rstest]
+#[case::no_shell(&["completion"])]
+#[case::unknown_shell(&["completion", "tcsh"])]
+#[case::no_install_flag(&["completion", "bash", "--install"])]
+fn completion_rejects_other_arguments(#[case] args: &[&str]) {
+    gutcheck().args(args).assert().code(1).stdout("");
+}
+
+#[test]
+fn completion_scripts_get_their_candidates_from_the_binary() {
+    gutcheck_without_setup()
+        .args([
+            "__complete_word__",
+            "--shell",
+            "fish",
+            "--line",
+            "gutcheck ask ",
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("choice"))
+        .stdout(predicate::str::contains("noul"));
 }
 
 #[test]

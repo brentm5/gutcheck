@@ -1,7 +1,8 @@
 [tools]
 jq = "1.8.2"
 rumdl = "0.3.2"
-rust = { version = "1.99.1", components = "clippy,rustfmt" }
+# The musl targets are for the static Linux release binaries.
+rust = { version = "1.99.1", components = "clippy,rustfmt", targets = "aarch64-unknown-linux-musl,x86_64-unknown-linux-musl" }
 usage = "7.3.0"
 
 [tasks."lint:md"]
@@ -36,15 +37,22 @@ depends = ["fmt:md", "fmt:rust"]
 description = "Build the release binary (target/release/gutcheck)"
 run = "cargo build --release"
 
-[tasks.completions]
-description = "Generate shell completions into completions/ (release archives include them)"
+[tasks.release]
+description = "Build a release asset, dist/gutcheck-<os>-<arch> (target: CARGO_BUILD_TARGET, else this machine's)"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p completions
-for shell_file in bash:gutcheck.bash zsh:_gutcheck fish:gutcheck.fish; do
-  usage generate completion "${shell_file%%:*}" gutcheck --file gutcheck.usage.kdl > "completions/${shell_file#*:}"
-done
+target="${CARGO_BUILD_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}"
+case "$target" in
+  aarch64-apple-darwin) asset=gutcheck-darwin-arm64 ;;
+  x86_64-apple-darwin) asset=gutcheck-darwin-amd64 ;;
+  aarch64-unknown-linux-musl) asset=gutcheck-linux-arm64 ;;
+  x86_64-unknown-linux-musl) asset=gutcheck-linux-amd64 ;;
+  *) echo "error: no release asset is defined for $target" >&2; exit 1 ;;
+esac
+cargo build --release --locked --target "$target"
+mkdir -p dist
+cp "target/$target/release/gutcheck" "dist/$asset"
 """
 
 [tasks.test]

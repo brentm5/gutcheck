@@ -1,4 +1,4 @@
 /target
+/dist
 .rumdl_cache/
 .DS_Store
-/completions

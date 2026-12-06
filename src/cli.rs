@@ -5,6 +5,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use gutcheck::parse_duration;
+use usage_rs::complete::Shell;
 use usage_rs::{Args, Subcommands};
 
 #[derive(Debug, usage_rs::Cli)]
@@ -15,6 +16,7 @@ use usage_rs::{Args, Subcommands};
     license = env!("CARGO_PKG_LICENSE"),
     repository = env!("CARGO_PKG_REPOSITORY"),
     min_usage_version = "7.3.0",
+    completion,
     arg_required_else_help,
     unknown_flags = "error",
     args_override_self = false,
@@ -58,6 +60,8 @@ pub(crate) enum Command {
     Mcp(McpArgs),
     /// Print an agent skill describing how to use gutcheck
     Skill(SkillArgs),
+    /// Print a shell completion script
+    Completion(CompletionArgs),
 }
 
 #[derive(Debug, Args)]
@@ -91,6 +95,30 @@ pub(crate) struct McpArgs {
     )
 )]
 pub(crate) struct SkillArgs {}
+
+/// Not usage-rs's ready-made `Completion`, which also takes `--install`.
+#[derive(Debug, Args)]
+#[usage(
+    args_override_self = false,
+    output(
+        "script",
+        default,
+        help = "The shell's completion script, which calls gutcheck for candidates"
+    )
+)]
+pub(crate) struct CompletionArgs {
+    /// Shell to generate completions for
+    #[usage(choices("bash", "elvish", "fish", "nu", "powershell", "zsh"))]
+    pub shell: String,
+}
+
+impl CompletionArgs {
+    /// The completion script for the shell named on the command line.
+    pub fn script(&self) -> String {
+        let shell = Shell::from_name(&self.shell).expect("parsing only accepts a supported shell");
+        Cli::completion_script(shell)
+    }
+}
 
 #[derive(Debug, Subcommands)]
 pub(crate) enum AskCommand {
@@ -522,6 +550,9 @@ mod tests {
             (&["skill", "--timeout", "10s"], true),
             (&["skill", "--state", "x"], false),
             (&["skill", "extra"], false),
+            (&["completion", "zsh"], true),
+            (&["completion", "tcsh"], false),
+            (&["completion"], false),
         ];
 
         // Start every portable check first so they run side by side.

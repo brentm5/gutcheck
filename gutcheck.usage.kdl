@@ -142,3 +142,10 @@ cmd skill help="Print an agent skill describing how to use gutcheck" args_overri
     flag "-h --help" help="Print help" action=help builtin=#true
     output markdown help="The embedded SKILL.md: YAML frontmatter, then Markdown" default=#true
 }
+cmd completion help="Print a shell completion script" args_override_self=#false {
+    flag "-h --help" help="Print help" action=help builtin=#true
+    arg <SHELL> help="Shell to generate completions for" {
+        choices bash elvish fish nu powershell zsh
+    }
+    output script help="The shell's completion script, which calls gutcheck for candidates" default=#true
+}

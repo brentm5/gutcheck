@@ -13,7 +13,7 @@ mise tasks      # list available tasks
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------- |
 | [rumdl](https://github.com/rvben/rumdl)              | Lint and format Markdown                                                                     | `.rumdl.toml`        |
 | Rust (with clippy and rustfmt)                       | Build, lint and format the CLI                                                               | `Cargo.toml`         |
-| [Usage](https://usage.jdx.dev/guide/getting-started) | Validate the CLI spec and generate docs and completions                                      | `gutcheck.usage.kdl` |
+| [Usage](https://usage.jdx.dev/guide/getting-started) | Validate the CLI spec, generate docs and check the parser against the spec                   | `gutcheck.usage.kdl` |
 | [jq](https://jqlang.org/)                            | Check and pretty-print the downloaded OpenAPI spec, and check JSON in the manual evaluations | —                    |
 
 Rust is pinned in `mise.toml`; see [`language-and-distribution.md`](language-and-distribution.md) for libraries and patterns.
@@ -35,8 +35,8 @@ cargo run -- --version        # run it
 | `mise run lint:usage`  | Validate `gutcheck.usage.kdl`, treating warnings as errors                                           |
 | `mise run fmt:rust`    | Format Rust with `cargo fmt`                                                                         |
 | `mise run build`       | Build the release binary at `target/release/gutcheck` with `cargo build --release`                   |
+| `mise run release`     | Build a release asset, `dist/gutcheck-<os>-<arch>`, for `CARGO_BUILD_TARGET` or this machine         |
 | `mise run test`        | Run all tests with `cargo test`                                                                      |
-| `mise run completions` | Generate bash, zsh and fish completions into `completions/` (not committed)                          |
 | `mise run eval`        | Run the manual evaluation suite against the real API ([`testing.md`](testing.md#manual-evaluations)) |
 | `mise run lock`        | Update `mise.lock` for Linux and macOS after changing a tool version in `mise.toml`                  |
 | `mise run spec:usage`  | Regenerate the Usage spec from the executable's Rust declarations                                    |
@@ -54,12 +54,13 @@ The executable uses `usage-rs` 7.3.0. `src/cli.rs` defines its parser and metada
 mise run spec:usage
 ```
 
-A test compares the checked-in file with the binary's export, apart from the version, so stale declarations or package metadata fail the test suite. The generated file lists only implemented commands; planned commands remain in the design docs. Generate a reference or shell completion script without calling the API:
+A test compares the checked-in file with the binary's export, apart from the version, so stale declarations or package metadata fail the test suite. The generated file lists only implemented commands; planned commands remain in the design docs. Generate a reference without calling the API:
 
 ```bash
 mise exec -- usage generate markdown --file gutcheck.usage.kdl --out-file /tmp/gutcheck-cli.md
-mise exec -- usage generate completion bash gutcheck --file gutcheck.usage.kdl > /tmp/gutcheck-completion.bash
 ```
+
+Shell completions don't come from the spec file: `gutcheck completion <shell>` prints them ([`cli-interface.md`](cli-interface.md#gutcheck-completion-shell)).
 
 Inspect argument binding and flag dependencies with `explain`; it reports errors in the result even when the explain command itself succeeds:
 
@@ -108,7 +109,7 @@ Workflows pin every action to an exact commit SHA, never a tag, with the version
 
 ## Releases
 
-[release-plz](https://release-plz.dev) decides the version, writes `CHANGELOG.md` and pushes the tag; [dist](https://opensource.axo.dev/cargo-dist/) builds the tag and publishes the GitHub release. Nothing is published to crates.io. What a release contains is in [`language-and-distribution.md`](language-and-distribution.md#distribution).
+[release-plz](https://release-plz.dev) decides the version, writes `CHANGELOG.md` and pushes the tag; [`release.yml`](../.github/workflows/release.yml) builds the tag and publishes the GitHub release. Nothing is published to crates.io. What a release contains is in [`language-and-distribution.md`](language-and-distribution.md#distribution).
 
 ### Cutting a release
 
@@ -116,7 +117,7 @@ Workflows pin every action to an exact commit SHA, never a tag, with the version
 2. [`release-plz.yml`](../.github/workflows/release-plz.yml) opens or updates a release pull request titled `chore: release vX.Y.Z`. It bumps the version in `Cargo.toml` and `Cargo.lock`, and adds the `CHANGELOG.md` section.
 3. Review it, and check that `spec/openapi.json` is current (`mise run spec:update`, in a separate pull request if it changed).
 4. Merge it with a merge commit. release-plz pushes the `vX.Y.Z` tag.
-5. The tag starts [`release.yml`](../.github/workflows/release.yml), which builds the four targets and publishes the GitHub release, with the changelog section as its notes.
+5. The tag starts [`release.yml`](../.github/workflows/release.yml), which builds the four targets and publishes the GitHub release, with the changelog section as its title and notes.
 6. Check the result, for example with `mise use github:brentm5/gutcheck`.
 
 To change the changelog text, commit to the release branch right before merging. release-plz doesn't overwrite a person's commit: at the next push to `main` it closes that pull request and opens a new one without the edit.
@@ -131,11 +132,18 @@ To change the changelog text, commit to the release branch right before merging.
 
 ### Pre-releases and tag checks
 
-These are dist's defaults. A tag's version must match the version in `Cargo.toml`, or the release workflow fails before building. A version with a pre-release suffix (`0.2.0-rc.1`) is published as a GitHub pre-release. release-plz doesn't start a pre-release series by itself.
+A tag's version must match the version in `Cargo.toml`, or the release workflow fails before building. A version with a pre-release suffix (`0.2.0-rc.1`) is published as a GitHub pre-release. `CHANGELOG.md` must have a section for the version, or publishing fails. release-plz doesn't start a pre-release series by itself.
+
+### The release workflow
+
+[`release.yml`](../.github/workflows/release.yml) is written by hand. It has two jobs:
+
+1. **Build**, once per target, each on a runner of that architecture. It installs the tools in `mise.toml`, which include the musl targets, and runs `mise run release` with no cache, naming the target in `CARGO_BUILD_TARGET`. Linux targets also install `musl-tools`. It then runs the binary, checks that a Linux binary is statically linked, and uploads it as a workflow artifact.
+2. **Publish**, for tags only. It writes `sha256.sum`, attests the build provenance of the binaries listed in it with [`actions/attest`](https://github.com/actions/attest), and creates the release with `gh release create`. A failed attestation publishes nothing. It is the only job with write permissions: `contents`, `id-token` and `attestations`.
 
 ### Dry run
 
-`release.yml` also runs on every pull request: it checks that the workflow matches the dist configuration and builds all four archives, which it uploads as workflow artifacts. It publishes nothing.
+`release.yml` also runs on every pull request, where only the build job runs: all four binaries are built and uploaded as workflow artifacts. It publishes nothing.
 
 ### If something fails
 
@@ -152,14 +160,3 @@ release-plz needs a [fine-grained personal access token](https://docs.github.com
 4. Store it with `gh secret set RELEASE_PLZ_TOKEN --repo brentm5/gutcheck`, which prompts for the value.
 
 The release pull request and tags are made as the token's owner. When the token expires, release-plz fails; generate a new one and set the secret again. Because the token creates the pull request, the repository setting "Allow GitHub Actions to create and approve pull requests" can stay off.
-
-### Changing the release setup
-
-`release.yml` is generated: don't edit it. Change `dist-workspace.toml` or `.github/release-build-setup.yml`, then regenerate it with the dist version in `dist-workspace.toml`:
-
-```bash
-mise x github:axodotdev/cargo-dist@0.34.0 -- dist generate
-mise x github:axodotdev/cargo-dist@0.34.0 -- dist plan   # what a release would contain
-```
-
-The action pins in `release.yml` come from `[dist.github-action-commits]` in `dist-workspace.toml`. The steps run before each build are in [`.github/actions/release-setup`](../.github/actions/release-setup/action.yml). dist installs itself in CI with its own installer script, pinned to its version.
