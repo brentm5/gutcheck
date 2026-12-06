@@ -66,17 +66,18 @@ jobs:
         run: mise run release
 
       # Each target is built on its own architecture, so the binary runs here.
+      # dist/ holds only the one asset `mise run release` just built.
       - name: Check the binary
         run: |
-          "dist/gutcheck-$TARGET" --version
+          dist/gutcheck-* --version
           if [[ "$TARGET" == *-linux-musl ]]; then
-            file "dist/gutcheck-$TARGET" | tee /dev/stderr | grep -qE 'statically linked|static-pie linked'
+            file dist/gutcheck-* | tee /dev/stderr | grep -qE 'statically linked|static-pie linked'
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gutcheck-${{ matrix.target }}
-          path: dist/gutcheck-${{ matrix.target }}
+          path: dist/gutcheck-*
           if-no-files-found: error
 
   publish:

@@ -149,7 +149,7 @@ License: Apache 2.0 (`LICENSE` at the repo root, `license = "Apache-2.0"` in `Ca
 
 A release has exactly five assets:
 
-- Four raw executables, one per target, named `gutcheck-<target>` with no extension (for example `gutcheck-aarch64-apple-darwin`).
+- Four raw executables, one per target, named `gutcheck-<os>-<arch>` with no extension: `gutcheck-darwin-arm64`, `gutcheck-darwin-amd64`, `gutcheck-linux-arm64` and `gutcheck-linux-amd64`. `mise run release` maps each target to its name.
 - `sha256.sum`, with the SHA256 checksum of each.
 
 There are no archives, per-file checksums or source tarball of our own (GitHub still offers its automatic source downloads). `LICENSE`, `README.md` and `CHANGELOG.md` are in the repository.

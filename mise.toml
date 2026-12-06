@@ -38,14 +38,21 @@ description = "Build the release binary (target/release/gutcheck)"
 run = "cargo build --release"
 
 [tasks.release]
-description = "Build a release asset, dist/gutcheck-<target> (target: CARGO_BUILD_TARGET, else this machine's)"
+description = "Build a release asset, dist/gutcheck-<os>-<arch> (target: CARGO_BUILD_TARGET, else this machine's)"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
 target="${CARGO_BUILD_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}"
+case "$target" in
+  aarch64-apple-darwin) asset=gutcheck-darwin-arm64 ;;
+  x86_64-apple-darwin) asset=gutcheck-darwin-amd64 ;;
+  aarch64-unknown-linux-musl) asset=gutcheck-linux-arm64 ;;
+  x86_64-unknown-linux-musl) asset=gutcheck-linux-amd64 ;;
+  *) echo "error: no release asset is defined for $target" >&2; exit 1 ;;
+esac
 cargo build --release --locked --target "$target"
 mkdir -p dist
-cp "target/$target/release/gutcheck" "dist/gutcheck-$target"
+cp "target/$target/release/gutcheck" "dist/$asset"
 """
 
 [tasks.test]

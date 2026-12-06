@@ -35,7 +35,7 @@ cargo run -- --version        # run it
 | `mise run lint:usage`  | Validate `gutcheck.usage.kdl`, treating warnings as errors                                           |
 | `mise run fmt:rust`    | Format Rust with `cargo fmt`                                                                         |
 | `mise run build`       | Build the release binary at `target/release/gutcheck` with `cargo build --release`                   |
-| `mise run release`     | Build a release asset, `dist/gutcheck-<target>`, for `CARGO_BUILD_TARGET` or this machine            |
+| `mise run release`     | Build a release asset, `dist/gutcheck-<os>-<arch>`, for `CARGO_BUILD_TARGET` or this machine         |
 | `mise run test`        | Run all tests with `cargo test`                                                                      |
 | `mise run eval`        | Run the manual evaluation suite against the real API ([`testing.md`](testing.md#manual-evaluations)) |
 | `mise run lock`        | Update `mise.lock` for Linux and macOS after changing a tool version in `mise.toml`                  |
