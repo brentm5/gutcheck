@@ -62,6 +62,7 @@ In `tests/`, using assert_cmd to run the real `gutcheck` binary against wiremock
 - Parser contracts: repeated single-value flags are rejected, requested help and `--version` print to stdout and exit `0`, a missing command prints help to stderr and exits `1`, errors exit `1`, and the binary's `__usage_spec__` output matches the checked-in generated KDL.
 - `gutcheck auth validate` and `gutcheck auth status` against a mock `GET /v1/models`, with the key in `TYPESAFE_API_KEY`: the `source: env, valid: yes` and `valid: no (401)` lines and their exit codes, and that the key is never printed. `auth status` with no key anywhere (`source: none`, exit 1, no request) and the missing-key error of `ask` and `auth validate`, on platforms without a Keychain only (see Principles). `auth login` from stdin is not run here, because it would write to the real Keychain.
 - `gutcheck skill` prints the embedded skill.
+- `gutcheck completion` prints a script for each shell that calls the binary, and `__complete_word__` returns candidates, both without a key or config.
 
 ### 4. MCP tests
 

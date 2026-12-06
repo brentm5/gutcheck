@@ -71,6 +71,51 @@ fn skill_prints_the_embedded_skill_and_needs_no_key_or_stdin() {
     assert!(text.starts_with("---\nname: gutcheck\n"));
 }
 
+#[rstest]
+#[case("bash")]
+#[case("elvish")]
+#[case("fish")]
+#[case("nu")]
+#[case("powershell")]
+#[case("zsh")]
+fn completion_prints_a_script_that_calls_gutcheck(#[case] shell: &str) {
+    gutcheck()
+        .args(["completion", shell])
+        .env_remove("TYPESAFE_API_KEY")
+        .env("HOME", "/nonexistent")
+        .assert()
+        .success()
+        .stderr("")
+        .stdout(predicate::str::contains("__complete_word__"))
+        .stdout(predicate::str::contains("usage complete-word").not());
+}
+
+#[rstest]
+#[case::no_shell(&["completion"])]
+#[case::unknown_shell(&["completion", "tcsh"])]
+#[case::no_install_flag(&["completion", "bash", "--install"])]
+fn completion_rejects_other_arguments(#[case] args: &[&str]) {
+    gutcheck().args(args).assert().code(1).stdout("");
+}
+
+#[test]
+fn completion_scripts_get_their_candidates_from_the_binary() {
+    gutcheck()
+        .args([
+            "__complete_word__",
+            "--shell",
+            "fish",
+            "--line",
+            "gutcheck ask ",
+        ])
+        .env_remove("TYPESAFE_API_KEY")
+        .env("HOME", "/nonexistent")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("choice"))
+        .stdout(predicate::str::contains("noul"));
+}
+
 #[test]
 fn skill_takes_no_arguments() {
     gutcheck()

@@ -21,7 +21,7 @@ serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtr
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["io-std", "io-util", "rt", "time"] }
 toml = "1.1.8"
-usage-rs = { version = "=7.3.0", features = ["validation"] }
+usage-rs = { version = "=7.3.0", features = ["completions", "validation"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
@@ -38,11 +38,5 @@ wiremock = "0.6.5"
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }
 
-# dist skips `publish = false` packages unless told otherwise.
-[package.metadata.dist]
-dist = true
-
-# The profile dist builds releases with.
-[profile.dist]
-inherits = "release"
+[profile.release]
 lto = "thin"

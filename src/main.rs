@@ -93,6 +93,10 @@ async fn run(cli: Cli, verbose: bool) -> Result<ExitCode, Error> {
     if let Command::Skill(_) = cli.command {
         return write_output(io::stdout(), SKILL).map(|()| ExitCode::SUCCESS);
     }
+    // Nor does a completion script, which a shell's startup file may run.
+    if let Command::Completion(args) = &cli.command {
+        return write_output(io::stdout(), &args.script()).map(|()| ExitCode::SUCCESS);
+    }
     // Storing and removing the key need no settings, so a broken config can't
     // stop someone from fixing their login.
     if let Command::Auth(cli::AuthArgs { command }) = &cli.command {
@@ -183,7 +187,8 @@ async fn run(cli: Cli, verbose: bool) -> Result<ExitCode, Error> {
         Command::Auth(cli::AuthArgs {
             command: AuthCommand::Login(_) | AuthCommand::Logout(_) | AuthCommand::Status(_),
         })
-        | Command::Skill(_) => unreachable!("handled before the commands that need a client"),
+        | Command::Skill(_)
+        | Command::Completion(_) => unreachable!("handled before the commands that need a client"),
         Command::Mcp(cli::McpArgs {
             command: McpCommand::Serve(_),
         }) => {

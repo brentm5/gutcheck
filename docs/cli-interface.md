@@ -6,13 +6,13 @@
 
 The Rust declarations in [`src/cli.rs`](../src/cli.rs) define the executable CLI with [usage-rs](https://usage.jdx.dev/rust/quickstart) 7.3.0. The same declarations generate [`gutcheck.usage.kdl`](../gutcheck.usage.kdl), including flag constraints, output modes and package metadata from Cargo. The checked-in file leaves out the version, so a release's version bump doesn't change it; `--version` and `__usage_spec__` report the version in `Cargo.toml`. Regenerate it with `mise run spec:usage`; do not edit it by hand. A test compares the checked-in spec with the executable's `__usage_spec__` output, without its version line.
 
-The generated spec can produce documentation and shell completions for the implemented commands: `ask choice`, `ask noul`, `ask score`, `auth login`, `auth logout`, `auth status`, `auth validate`, `mcp serve` and `skill`. Planned commands in the tree below are documented here until their Rust declarations and handlers exist. Input selection, duplicate option-key checks, API validation and output formatting remain application responsibilities.
+The generated spec can produce documentation for the implemented commands: `ask choice`, `ask noul`, `ask score`, `auth login`, `auth logout`, `auth status`, `auth validate`, `mcp serve`, `skill` and `completion`. Planned commands in the tree below are documented here until their Rust declarations and handlers exist. Input selection, duplicate option-key checks, API validation and output formatting remain application responsibilities.
 
 Run `mise run lint:usage` to validate it. See [`development.md`](development.md#usage-specification) for artifact generation commands.
 
 ## Command structure
 
-Every command sits under a command group. There are no top-level verbs.
+Commands sit under a command group, except `skill` and `completion`, which are about the tool itself.
 
 ```text
 gutcheck
@@ -28,10 +28,9 @@ gutcheck
 │   └── validate        Check that the API key works
 ├── mcp
 │   └── serve           Run as an MCP server over stdio
-└── skill               Print an agent skill describing how to use gutcheck
+├── skill               Print an agent skill describing how to use gutcheck
+└── completion          Print a shell completion script
 ```
-
-`gutcheck skill` is the one exception to the command-group rule. See [`agent-skill.md`](agent-skill.md).
 
 **Decision:** keep a separate `ask` subcommand for each text question type, with shared conventions for the question, state, output format and operational flags. Each subcommand documents its own answer-specific arguments in `--help`.
 
@@ -114,6 +113,20 @@ Starts a stdio MCP server that exposes a single `gutcheck_ask` tool, which takes
 ### `gutcheck skill`
 
 Prints a `SKILL.md` (frontmatter plus Markdown) that teaches an agent how to use the `gutcheck` CLI. An agent can run it to load the instructions into its context, or you can redirect the output into a skills directory to install it. The skill is embedded in the binary, so it always matches the installed version. Details are in [`agent-skill.md`](agent-skill.md).
+
+### `gutcheck completion <shell>`
+
+Prints the completion script for `bash`, `elvish`, `fish`, `nu`, `powershell` or `zsh` to stdout. It needs no config file, API key or network, so a shell's startup file can run it.
+
+The script comes from usage-rs's [native completions](https://usage.jdx.dev/rust/completions). It holds no list of commands: on Tab it asks the installed `gutcheck` (through the hidden `__complete_word__` command), so it doesn't go stale after an upgrade and doesn't need the `usage` CLI. The bash script doesn't need bash-completion either.
+
+| Shell | Install, for example                                                                         |
+| ----- | -------------------------------------------------------------------------------------------- |
+| bash  | add `source <(gutcheck completion bash)` to `~/.bashrc`                                      |
+| zsh   | `gutcheck completion zsh > <a directory on fpath>/_gutcheck`                                 |
+| fish  | `gutcheck completion fish > ~/.config/fish/completions/gutcheck.fish`                        |
+
+usage-rs's ready-made `completion` command also has `--install`, which writes the script into the shell's directory. `gutcheck` declares its own command without it.
 
 ## Global flags
 
